@@ -23,21 +23,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AutoAwesome
-import androidx.compose.material.icons.rounded.ClearAll
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.FileDownload
-import androidx.compose.material.icons.rounded.GraphicEq
-import androidx.compose.material.icons.rounded.Keyboard
-import androidx.compose.material.icons.rounded.Mic
-import androidx.compose.material.icons.rounded.Pause
-import androidx.compose.material.icons.rounded.Person
-import androidx.compose.material.icons.rounded.PictureInPictureAlt
-import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.Send
-import androidx.compose.material.icons.rounded.Stop
-import androidx.compose.material.icons.rounded.VolumeUp
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -82,6 +67,7 @@ import com.voxlive.captions.ui.components.WaveformVisualizer
 import com.voxlive.captions.ui.components.YouTubeModeSheet
 import com.voxlive.captions.ui.state.MainViewModel
 import com.voxlive.captions.ui.theme.VoxColors
+import com.voxlive.captions.ui.theme.LucideIcons
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -164,10 +150,10 @@ fun LiveScreen(
 
             if (state.segments.isNotEmpty()) {
                 IconButton(onClick = { showExportSheet = true }) {
-                    Icon(Icons.Rounded.FileDownload, contentDescription = "Export session")
+                    Icon(LucideIcons.Download, contentDescription = "Export session")
                 }
                 IconButton(onClick = { viewModel.clearLiveFeed() }) {
-                    Icon(Icons.Rounded.ClearAll, contentDescription = "Clear feed")
+                    Icon(LucideIcons.Eraser, contentDescription = "Clear feed")
                 }
             }
             FilledTonalIconButton(
@@ -175,7 +161,7 @@ fun LiveScreen(
                 modifier = Modifier.size(38.dp)
             ) {
                 Icon(
-                    imageVector = Icons.Rounded.PictureInPictureAlt,
+                    imageVector = LucideIcons.PictureInPicture2,
                     contentDescription = "Floating caption overlay",
                     tint = if (state.isOverlayVisible) MaterialTheme.colorScheme.primary
                     else MaterialTheme.colorScheme.onSurface
@@ -192,16 +178,16 @@ fun LiveScreen(
             onSwap = { viewModel.swapLanguages() }
         )
 
-        // One-tap YouTube Live Translate launcher banner
+        // Minimal Lucide YouTube player row
         Surface(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(top = 8.dp)
-                .clip(RoundedCornerShape(14.dp))
+                .clip(RoundedCornerShape(8.dp))
                 .clickable { showYouTubeSheet = true },
-            color = Color(0xFFFF0033).copy(alpha = 0.12f),
-            shape = RoundedCornerShape(14.dp),
-            border = BorderStroke(1.dp, Color(0xFFFF2B55).copy(alpha = 0.38f))
+            color = MaterialTheme.colorScheme.surface,
+            shape = RoundedCornerShape(8.dp),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
         ) {
             Row(
                 modifier = Modifier
@@ -210,38 +196,38 @@ fun LiveScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(30.dp)
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(Color(0xFFFF0033)),
-                    contentAlignment = Alignment.Center
+                Surface(
+                    modifier = Modifier.size(28.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant,
+                    shape = RoundedCornerShape(6.dp),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
                 ) {
-                    Icon(
-                        imageVector = Icons.Rounded.PlayArrow,
-                        contentDescription = null,
-                        tint = Color.White,
-                        modifier = Modifier.size(18.dp)
-                    )
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = LucideIcons.Play,
+                            contentDescription = null,
+                            tint = VoxColors.Accent,
+                            modifier = Modifier.size(13.dp)
+                        )
+                    }
                 }
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "Watch YouTube with Live Subtitles",
-                        style = MaterialTheme.typography.titleMedium.copy(fontSize = 14.sp),
+                        text = "YouTube & Video Player",
+                        style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
-                        text = "Direct NewPipe player (no screen capture) + floating subtitles",
+                        text = "Direct player or floating subtitles",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1
                     )
                 }
                 Text(
-                    text = "OPEN →",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = Color(0xFFFF4D6D),
-                    fontWeight = FontWeight.Bold
+                    text = "Open",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
         }
@@ -267,7 +253,7 @@ fun LiveScreen(
                         modifier = Modifier.weight(1f)
                     )
                     IconButton(onClick = { viewModel.dismissError() }, modifier = Modifier.size(24.dp)) {
-                        Icon(Icons.Rounded.Close, contentDescription = "Dismiss", tint = VoxColors.Crimson)
+                        Icon(LucideIcons.X, contentDescription = "Dismiss", tint = VoxColors.Crimson)
                     }
                 }
             }
@@ -289,7 +275,7 @@ fun LiveScreen(
                         viewModel.setAudioSource(AudioSourceMode.MICROPHONE)
                     }
                 },
-                leadingIcon = { Icon(Icons.Rounded.Mic, null, Modifier.size(16.dp)) },
+                leadingIcon = { Icon(LucideIcons.Mic, null, Modifier.size(16.dp)) },
                 label = { Text("Mic") }
             )
             FilterChip(
@@ -298,7 +284,7 @@ fun LiveScreen(
                     viewModel.setAudioSource(AudioSourceMode.INTERNAL_AUDIO)
                     if (isListening) onRequestStart(AudioSourceMode.INTERNAL_AUDIO)
                 },
-                leadingIcon = { Icon(Icons.Rounded.GraphicEq, null, Modifier.size(16.dp)) },
+                leadingIcon = { Icon(LucideIcons.AudioLines, null, Modifier.size(16.dp)) },
                 label = { Text("App Audio") }
             )
             FilterChip(
@@ -329,14 +315,14 @@ fun LiveScreen(
                 FilterChip(
                     selected = false,
                     onClick = { viewModel.cycleSpeaker() },
-                    leadingIcon = { Icon(Icons.Rounded.Person, null, Modifier.size(15.dp)) },
+                    leadingIcon = { Icon(LucideIcons.User, null, Modifier.size(15.dp)) },
                     label = { Text("S${state.currentSpeakerIndex + 1}") }
                 )
             }
             FilterChip(
                 selected = showQuickType,
                 onClick = { showQuickType = !showQuickType },
-                leadingIcon = { Icon(Icons.Rounded.Keyboard, null, Modifier.size(16.dp)) },
+                leadingIcon = { Icon(LucideIcons.Keyboard, null, Modifier.size(16.dp)) },
                 label = { Text("Type") }
             )
         }
@@ -348,7 +334,7 @@ fun LiveScreen(
                     .fillMaxWidth()
                     .padding(bottom = 8.dp),
                 color = MaterialTheme.colorScheme.surface,
-                shape = RoundedCornerShape(14.dp),
+                shape = RoundedCornerShape(8.dp),
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
             ) {
                 Column(modifier = Modifier.padding(10.dp)) {
@@ -369,7 +355,7 @@ fun LiveScreen(
                             if (quickTranslating) {
                                 CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
                             } else {
-                                Icon(Icons.Rounded.Send, contentDescription = "Translate", tint = MaterialTheme.colorScheme.primary)
+                                Icon(LucideIcons.Send, contentDescription = "Translate", tint = MaterialTheme.colorScheme.primary)
                             }
                         }
                     }
@@ -386,7 +372,7 @@ fun LiveScreen(
                                 onClick = { viewModel.speak(quickOutput, settings.targetLang) },
                                 modifier = Modifier.size(32.dp)
                             ) {
-                                Icon(Icons.Rounded.VolumeUp, contentDescription = "Speak", modifier = Modifier.size(18.dp))
+                                Icon(LucideIcons.Volume2, contentDescription = "Speak", modifier = Modifier.size(18.dp))
                             }
                             TextButton(onClick = viewModel::clearQuickTranslate) { Text("Clear") }
                         }
@@ -444,7 +430,7 @@ fun LiveScreen(
                             Surface(
                                 modifier = Modifier.fillMaxWidth(),
                                 color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f),
-                                shape = RoundedCornerShape(16.dp),
+                                shape = RoundedCornerShape(10.dp),
                                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.55f))
                             ) {
                                 Column(modifier = Modifier.padding(14.dp)) {
@@ -545,13 +531,13 @@ fun LiveScreen(
                                 containerColor = if (isPaused) VoxColors.Emerald else VoxColors.Amber,
                                 contentColor = Color.Black
                             ),
-                            shape = RoundedCornerShape(14.dp),
+                            shape = RoundedCornerShape(8.dp),
                             modifier = Modifier
                                 .weight(1f)
                                 .height(48.dp)
                         ) {
                             Icon(
-                                imageVector = if (isPaused) Icons.Rounded.PlayArrow else Icons.Rounded.Pause,
+                                imageVector = if (isPaused) LucideIcons.Play else LucideIcons.Pause,
                                 contentDescription = null
                             )
                             Spacer(modifier = Modifier.width(6.dp))
@@ -563,12 +549,12 @@ fun LiveScreen(
                                 containerColor = VoxColors.Crimson,
                                 contentColor = Color.White
                             ),
-                            shape = RoundedCornerShape(14.dp),
+                            shape = RoundedCornerShape(8.dp),
                             modifier = Modifier
                                 .weight(1f)
                                 .height(48.dp)
                         ) {
-                            Icon(Icons.Rounded.Stop, contentDescription = null)
+                            Icon(LucideIcons.Square, contentDescription = null)
                             Spacer(modifier = Modifier.width(6.dp))
                             Text("Stop & Save", fontWeight = FontWeight.Bold)
                         }
@@ -579,14 +565,14 @@ fun LiveScreen(
                                 containerColor = MaterialTheme.colorScheme.primary,
                                 contentColor = MaterialTheme.colorScheme.onPrimary
                             ),
-                            shape = RoundedCornerShape(14.dp),
+                            shape = RoundedCornerShape(8.dp),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(50.dp)
                         ) {
                             Icon(
                                 imageVector = if (settings.audioSource == AudioSourceMode.INTERNAL_AUDIO)
-                                    Icons.Rounded.GraphicEq else Icons.Rounded.Mic,
+                                    LucideIcons.AudioLines else LucideIcons.Mic,
                                 contentDescription = null
                             )
                             Spacer(modifier = Modifier.width(8.dp))
@@ -706,7 +692,7 @@ private fun EmptyLiveHero(
             contentAlignment = Alignment.Center
         ) {
             Icon(
-                imageVector = if (isListening) Icons.Rounded.GraphicEq else Icons.Rounded.AutoAwesome,
+                imageVector = if (isListening) LucideIcons.AudioLines else LucideIcons.Globe,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.size(34.dp)
@@ -740,7 +726,7 @@ private fun EmptyLiveHero(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        Icon(Icons.Rounded.Mic, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary)
+                        Icon(LucideIcons.Mic, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary)
                         Text("Live Mic", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
                     }
                 }
@@ -756,7 +742,7 @@ private fun EmptyLiveHero(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        Icon(Icons.Rounded.GraphicEq, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.secondary)
+                        Icon(LucideIcons.AudioLines, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.secondary)
                         Text("App Audio", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.secondary)
                     }
                 }

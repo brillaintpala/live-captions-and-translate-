@@ -1,22 +1,25 @@
-<?xml version="1.0" encoding="utf-8"?>
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Outer caption bubble -->
-    <path
-        android:fillColor="#00E5FF"
-        android:pathData="M28,32h52c5.52,0 10,4.48 10,10v22c0,5.52 -4.48,10 -10,10H46l-13,11v-11h-5c-5.52,0 -10,-4.48 -10,-10V42c0,-5.52 4.48,-10 10,-10z" />
-    <!-- Inner dark screen -->
-    <path
-        android:fillColor="#0B1220"
-        android:pathData="M31,38h46c3.31,0 6,2.69 6,6v18c0,3.31 -2.69,6 -6,6H31c-3.31,0 -6,-2.69 -6,-6V44c0,-3.31 2.69,-6 6,-6z" />
-    <!-- Waveform bars inside bubble -->
-    <path
-        android:fillColor="#00E5FF"
-        android:pathData="M35,50h4v6h-4zM43,45h4v16h-4zM51,42h4v22h-4z" />
-    <path
-        android:fillColor="#10B981"
-        android:pathData="M59,46h4v14h-4zM67,49h4v8h-4z" />
+    <!-- Minimal Lucide captions frame -->
+    <group
+        android:scaleX="2.2"
+        android:scaleY="2.2"
+        android:translateX="27.6"
+        android:translateY="27.6">
+        <path
+            android:pathData="M5,5h14a2,2 0 0,1 2,2v10a2,2 0 0,1 -2,2h-14a2,2 0 0,1 -2,-2v-10a2,2 0 0,1 2,-2z"
+            android:strokeWidth="1.9"
+            android:strokeColor="#FAFAFA"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+        <path
+            android:pathData="M7,11h2M11,11h4M7,15h4M13,15h2"
+            android:strokeWidth="1.9"
+            android:strokeColor="#F56565"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+    </group>
 </vector>

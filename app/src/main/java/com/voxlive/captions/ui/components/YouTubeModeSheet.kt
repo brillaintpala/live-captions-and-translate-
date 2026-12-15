@@ -13,14 +13,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.Download
-import androidx.compose.material.icons.rounded.GraphicEq
-import androidx.compose.material.icons.rounded.Mic
-import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.RadioButtonUnchecked
-import androidx.compose.material.icons.rounded.Subtitles
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -56,6 +48,7 @@ import com.voxlive.captions.data.model.AudioSourceMode
 import com.voxlive.captions.data.model.LanguageCatalog
 import com.voxlive.captions.ui.state.MainViewModel
 import com.voxlive.captions.ui.theme.VoxColors
+import com.voxlive.captions.ui.theme.LucideIcons
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -126,13 +119,13 @@ fun YouTubeModeSheet(
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Surface(
-                    color = Color(0xFFFF0033).copy(alpha = 0.16f),
+                    color = VoxColors.Accent.copy(alpha = 0.16f),
                     shape = RoundedCornerShape(10.dp)
                 ) {
                     Icon(
-                        Icons.Rounded.PlayArrow,
+                        LucideIcons.Play,
                         contentDescription = null,
-                        tint = Color(0xFFFF2B55),
+                        tint = VoxColors.Accent,
                         modifier = Modifier
                             .padding(8.dp)
                             .size(22.dp)
@@ -148,25 +141,24 @@ fun YouTubeModeSheet(
                 }
             }
 
-            // RECOMMENDED NO-SCREEN-CAPTURE TUNNEL (NewPipeExtractor)
+            // Clean monochrome Direct Player card
             Surface(
                 modifier = Modifier.fillMaxWidth(),
-                color = VoxColors.Emerald.copy(alpha = 0.14f),
-                shape = RoundedCornerShape(14.dp),
-                border = BorderStroke(1.dp, VoxColors.Emerald.copy(alpha = 0.55f))
+                color = MaterialTheme.colorScheme.surfaceVariant,
+                shape = RoundedCornerShape(8.dp),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
             ) {
                 Column(
                     modifier = Modifier.padding(12.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Text(
-                        "RECOMMENDED · NO SCREEN CAPTURE NEEDED",
+                        "Direct player · no screen capture",
                         style = MaterialTheme.typography.labelSmall,
-                        color = VoxColors.Emerald,
-                        fontWeight = FontWeight.Bold
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Text(
-                        "Built-in Direct YouTube Tunnel (NewPipeExtractor) — paste a link or tap Share → VoxLive in YouTube. Works on every Android phone with synced bilingual subtitles & SRT export.",
+                        "Paste a YouTube, Shorts, or PeerTube link, or share a video to VoxLive. Drag subtitles anywhere on the video.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurface
                     )
@@ -176,15 +168,15 @@ fun YouTubeModeSheet(
                             onOpenDirectPlayer()
                         },
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = VoxColors.Emerald,
-                            contentColor = Color.Black
+                            containerColor = MaterialTheme.colorScheme.primary,
+                            contentColor = MaterialTheme.colorScheme.onPrimary
                         ),
-                        shape = RoundedCornerShape(12.dp),
+                        shape = RoundedCornerShape(8.dp),
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Icon(Icons.Rounded.Subtitles, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Icon(LucideIcons.Captions, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Open Direct YouTube Player (Paste / Share Link)", fontWeight = FontWeight.Bold)
+                        Text("Open direct player", fontWeight = FontWeight.Medium)
                     }
                 }
             }
@@ -200,13 +192,13 @@ fun YouTubeModeSheet(
                 FilterChip(
                     selected = selectedMode == AudioSourceMode.INTERNAL_AUDIO,
                     onClick = { selectedMode = AudioSourceMode.INTERNAL_AUDIO },
-                    leadingIcon = { Icon(Icons.Rounded.GraphicEq, null, Modifier.size(16.dp)) },
+                    leadingIcon = { Icon(LucideIcons.AudioLines, null, Modifier.size(16.dp)) },
                     label = { Text("Phone Audio (Best)") }
                 )
                 FilterChip(
                     selected = selectedMode == AudioSourceMode.MICROPHONE,
                     onClick = { selectedMode = AudioSourceMode.MICROPHONE },
-                    leadingIcon = { Icon(Icons.Rounded.Mic, null, Modifier.size(16.dp)) },
+                    leadingIcon = { Icon(LucideIcons.Mic, null, Modifier.size(16.dp)) },
                     label = { Text("Speaker / TV Mic") }
                 )
             }
@@ -236,7 +228,7 @@ fun YouTubeModeSheet(
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
                     color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(8.dp),
                     border = BorderStroke(
                         1.dp,
                         if (voskReady) VoxColors.Emerald.copy(alpha = 0.5f) else MaterialTheme.colorScheme.outlineVariant
@@ -245,7 +237,7 @@ fun YouTubeModeSheet(
                     Column(modifier = Modifier.padding(12.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(
-                                if (voskReady) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
+                                if (voskReady) LucideIcons.CheckCircle else LucideIcons.Circle,
                                 contentDescription = null,
                                 tint = if (voskReady) VoxColors.Emerald else MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.size(20.dp)
@@ -263,7 +255,7 @@ fun YouTubeModeSheet(
                             }
                             if (!voskReady && recommendedVosk != null && voskDl == null) {
                                 TextButton(onClick = { viewModel.downloadVoskModel(recommendedVosk) }) {
-                                    Icon(Icons.Rounded.Download, null, Modifier.size(16.dp))
+                                    Icon(LucideIcons.Download, null, Modifier.size(16.dp))
                                     Spacer(modifier = Modifier.width(4.dp))
                                     Text("Get")
                                 }
@@ -310,13 +302,13 @@ fun YouTubeModeSheet(
             Surface(
                 modifier = Modifier.fillMaxWidth(),
                 color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
-                shape = RoundedCornerShape(14.dp)
+                shape = RoundedCornerShape(8.dp)
             ) {
                 Row(
                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(Icons.Rounded.Subtitles, null, tint = MaterialTheme.colorScheme.primary)
+                    Icon(LucideIcons.Captions, null, tint = MaterialTheme.colorScheme.primary)
                     Spacer(modifier = Modifier.width(10.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Text("Cinema Subtitles", style = MaterialTheme.typography.bodyLarge)
@@ -344,17 +336,18 @@ fun YouTubeModeSheet(
                     onStartYouTubeMode(selectedMode, true)
                 },
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = Color(0xFFFF0033),
-                    contentColor = Color.White
+                    containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                    contentColor = MaterialTheme.colorScheme.onSurface
                 ),
-                shape = RoundedCornerShape(14.dp),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                shape = RoundedCornerShape(8.dp),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(50.dp)
+                    .height(44.dp)
             ) {
-                Icon(Icons.Rounded.PlayArrow, contentDescription = null)
+                Icon(LucideIcons.Play, contentDescription = null, modifier = Modifier.size(15.dp))
                 Spacer(modifier = Modifier.width(6.dp))
-                Text("Start Live Translate & Open YouTube", fontWeight = FontWeight.Bold)
+                Text("Start overlay & open YouTube", fontWeight = FontWeight.Medium)
             }
 
             OutlinedButton(
@@ -362,7 +355,7 @@ fun YouTubeModeSheet(
                     onDismiss()
                     onStartYouTubeMode(selectedMode, false)
                 },
-                shape = RoundedCornerShape(14.dp),
+                shape = RoundedCornerShape(8.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text("Start Floating Subtitles Only (Any Video App)")
@@ -383,7 +376,7 @@ private fun SetupStepCard(
     Surface(
         modifier = Modifier.fillMaxWidth(),
         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(8.dp),
         border = BorderStroke(
             1.dp,
             if (done) VoxColors.Emerald.copy(alpha = 0.5f) else MaterialTheme.colorScheme.outlineVariant
@@ -394,7 +387,7 @@ private fun SetupStepCard(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Icon(
-                if (done) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
+                if (done) LucideIcons.CheckCircle else LucideIcons.Circle,
                 contentDescription = null,
                 tint = if (done) VoxColors.Emerald else MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.size(20.dp)

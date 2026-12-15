@@ -62,6 +62,29 @@ class SettingsRepository(private val context: Context) {
         val OVERLAY_CINEMA_MODE = booleanPreferencesKey("overlay_cinema_mode")
         val OVERLAY_BOTTOM_ANCHOR = booleanPreferencesKey("overlay_bottom_anchor")
 
+        val YT_SUB_OFFSET_X = floatPreferencesKey("yt_sub_offset_x")
+        val YT_SUB_OFFSET_Y = floatPreferencesKey("yt_sub_offset_y")
+        val YT_SUB_FONT_SIZE = floatPreferencesKey("yt_sub_font_size")
+        val YT_SUB_BG_OPACITY = floatPreferencesKey("yt_sub_bg_opacity")
+        val YT_SUB_TEXT_COLOR = stringPreferencesKey("yt_sub_text_color")
+        val YT_SUB_ORIG_COLOR = stringPreferencesKey("yt_sub_orig_color")
+        val YT_SUB_SHOW_ORIG = booleanPreferencesKey("yt_sub_show_orig")
+        val YT_SUB_SHOW_TRANS = booleanPreferencesKey("yt_sub_show_trans")
+        val YT_SUB_BOLD = booleanPreferencesKey("yt_sub_bold")
+        val YT_SUB_SHADOW = booleanPreferencesKey("yt_sub_shadow")
+        val YT_SUB_MAX_LINES = intPreferencesKey("yt_sub_max_lines")
+        val YT_SUB_LINE_SPACING = floatPreferencesKey("yt_sub_line_spacing")
+        val YT_SUB_PADDING_H = intPreferencesKey("yt_sub_padding_h")
+        val YT_SUB_CORNER_RADIUS = intPreferencesKey("yt_sub_corner_radius")
+        val YT_SUB_WIDTH_PCT = intPreferencesKey("yt_sub_width_pct")
+        val YT_SUB_ALIGN = stringPreferencesKey("yt_sub_align")
+        val YT_SUB_LOCKED = booleanPreferencesKey("yt_sub_locked")
+        val YT_SUB_SYNC_OFFSET_MS = longPreferencesKey("yt_sub_sync_offset_ms")
+        val YT_PLAYBACK_SPEED = floatPreferencesKey("yt_playback_speed")
+        val YT_REPEAT_VIDEO = booleanPreferencesKey("yt_repeat_video")
+        val YT_AUTO_SCROLL = booleanPreferencesKey("yt_auto_scroll")
+        val YT_COMPACT_TRANSCRIPT = booleanPreferencesKey("yt_compact_transcript")
+
         val TTS_AUTO_LIVE = booleanPreferencesKey("tts_auto_live")
         val TTS_AUTO_CONVERSE = booleanPreferencesKey("tts_auto_converse")
         val TTS_RATE = floatPreferencesKey("tts_rate")
@@ -73,101 +96,11 @@ class SettingsRepository(private val context: Context) {
         val AUTO_SAVE = booleanPreferencesKey("auto_save")
     }
 
-    val settingsFlow: Flow<AppSettings> = context.voxDataStore.data.map { p ->
-        AppSettings(
-            sourceLang = p[Keys.SOURCE_LANG] ?: "en",
-            targetLang = p[Keys.TARGET_LANG] ?: "es",
-            favoriteLangs = p[Keys.FAVORITE_LANGS]?.split(",")?.filter { it.isNotBlank() }
-                ?: AppSettings().favoriteLangs,
-            speechEngine = enumOrDefault(p[Keys.SPEECH_ENGINE], SpeechEngineMode.ANDROID_FAST),
-            audioSource = enumOrDefault(p[Keys.AUDIO_SOURCE], AudioSourceMode.MICROPHONE),
-            translationMode = enumOrDefault(p[Keys.TRANSLATION_MODE], TranslationMode.AUTO_HYBRID),
-            displayMode = enumOrDefault(p[Keys.DISPLAY_MODE], DisplayMode.BILINGUAL),
-            themeStyle = enumOrDefault(p[Keys.THEME_STYLE], ThemeStyle.STUDIO_DARK),
-
-            captionFontSizeSp = p[Keys.CAPTION_FONT_SIZE] ?: 20f,
-            captionBold = p[Keys.CAPTION_BOLD] ?: true,
-            captionBgOpacity = p[Keys.CAPTION_BG_OPACITY] ?: 0.92f,
-            showTimestamps = p[Keys.SHOW_TIMESTAMPS] ?: true,
-            showLatencyBadge = p[Keys.SHOW_LATENCY] ?: true,
-            showSoundTags = p[Keys.SHOW_SOUND_TAGS] ?: true,
-            showSpeakerLabels = p[Keys.SHOW_SPEAKER_LABELS] ?: false,
-            keepScreenOn = p[Keys.KEEP_SCREEN_ON] ?: true,
-            autoScroll = p[Keys.AUTO_SCROLL] ?: true,
-
-            muteBeepSound = p[Keys.MUTE_BEEP] ?: true,
-            autoRestart = p[Keys.AUTO_RESTART] ?: true,
-            smartPunctuation = p[Keys.SMART_PUNCT] ?: true,
-            profanityFilter = p[Keys.PROFANITY_FILTER] ?: false,
-            vadThresholdDb = p[Keys.VAD_THRESHOLD_DB] ?: -44f,
-            partialTranslateDebounceMs = p[Keys.PARTIAL_DEBOUNCE_MS] ?: 160L,
-
-            overlayFontSizeSp = p[Keys.OVERLAY_FONT_SIZE] ?: 16f,
-            overlayOpacity = p[Keys.OVERLAY_OPACITY] ?: 0.86f,
-            overlayWidthPercent = p[Keys.OVERLAY_WIDTH_PCT] ?: 92,
-            overlayShowOriginal = p[Keys.OVERLAY_SHOW_ORIGINAL] ?: true,
-            overlayLocked = p[Keys.OVERLAY_LOCKED] ?: false,
-            overlayAutoLaunch = p[Keys.OVERLAY_AUTO_LAUNCH] ?: false,
-            overlayCinemaMode = p[Keys.OVERLAY_CINEMA_MODE] ?: true,
-            overlayBottomAnchor = p[Keys.OVERLAY_BOTTOM_ANCHOR] ?: true,
-
-            ttsAutoSpeakLive = p[Keys.TTS_AUTO_LIVE] ?: false,
-            ttsAutoSpeakConverse = p[Keys.TTS_AUTO_CONVERSE] ?: true,
-            ttsSpeechRate = p[Keys.TTS_RATE] ?: 1.0f,
-            ttsPitch = p[Keys.TTS_PITCH] ?: 1.0f,
-
-            customLibreTranslateUrl = p[Keys.LIBRE_URL] ?: "",
-            customLibreTranslateApiKey = p[Keys.LIBRE_KEY] ?: "",
-            glossary = decodeGlossary(p[Keys.GLOSSARY_JSON]),
-            autoSaveSessions = p[Keys.AUTO_SAVE] ?: true
-        )
-    }
+    val settingsFlow: Flow<AppSettings> = context.voxDataStore.data.map(::readFromPrefs)
 
     suspend fun update(transform: (AppSettings) -> AppSettings) {
         context.voxDataStore.edit { p ->
-            val current = AppSettings(
-                sourceLang = p[Keys.SOURCE_LANG] ?: "en",
-                targetLang = p[Keys.TARGET_LANG] ?: "es",
-                favoriteLangs = p[Keys.FAVORITE_LANGS]?.split(",")?.filter { it.isNotBlank() }
-                    ?: AppSettings().favoriteLangs,
-                speechEngine = enumOrDefault(p[Keys.SPEECH_ENGINE], SpeechEngineMode.ANDROID_FAST),
-                audioSource = enumOrDefault(p[Keys.AUDIO_SOURCE], AudioSourceMode.MICROPHONE),
-                translationMode = enumOrDefault(p[Keys.TRANSLATION_MODE], TranslationMode.AUTO_HYBRID),
-                displayMode = enumOrDefault(p[Keys.DISPLAY_MODE], DisplayMode.BILINGUAL),
-                themeStyle = enumOrDefault(p[Keys.THEME_STYLE], ThemeStyle.STUDIO_DARK),
-                captionFontSizeSp = p[Keys.CAPTION_FONT_SIZE] ?: 20f,
-                captionBold = p[Keys.CAPTION_BOLD] ?: true,
-                captionBgOpacity = p[Keys.CAPTION_BG_OPACITY] ?: 0.92f,
-                showTimestamps = p[Keys.SHOW_TIMESTAMPS] ?: true,
-                showLatencyBadge = p[Keys.SHOW_LATENCY] ?: true,
-                showSoundTags = p[Keys.SHOW_SOUND_TAGS] ?: true,
-                showSpeakerLabels = p[Keys.SHOW_SPEAKER_LABELS] ?: false,
-                keepScreenOn = p[Keys.KEEP_SCREEN_ON] ?: true,
-                autoScroll = p[Keys.AUTO_SCROLL] ?: true,
-                muteBeepSound = p[Keys.MUTE_BEEP] ?: true,
-                autoRestart = p[Keys.AUTO_RESTART] ?: true,
-                smartPunctuation = p[Keys.SMART_PUNCT] ?: true,
-                profanityFilter = p[Keys.PROFANITY_FILTER] ?: false,
-                vadThresholdDb = p[Keys.VAD_THRESHOLD_DB] ?: -44f,
-                partialTranslateDebounceMs = p[Keys.PARTIAL_DEBOUNCE_MS] ?: 160L,
-                overlayFontSizeSp = p[Keys.OVERLAY_FONT_SIZE] ?: 16f,
-                overlayOpacity = p[Keys.OVERLAY_OPACITY] ?: 0.86f,
-                overlayWidthPercent = p[Keys.OVERLAY_WIDTH_PCT] ?: 92,
-                overlayShowOriginal = p[Keys.OVERLAY_SHOW_ORIGINAL] ?: true,
-                overlayLocked = p[Keys.OVERLAY_LOCKED] ?: false,
-                overlayAutoLaunch = p[Keys.OVERLAY_AUTO_LAUNCH] ?: false,
-                overlayCinemaMode = p[Keys.OVERLAY_CINEMA_MODE] ?: true,
-                overlayBottomAnchor = p[Keys.OVERLAY_BOTTOM_ANCHOR] ?: true,
-                ttsAutoSpeakLive = p[Keys.TTS_AUTO_LIVE] ?: false,
-                ttsAutoSpeakConverse = p[Keys.TTS_AUTO_CONVERSE] ?: true,
-                ttsSpeechRate = p[Keys.TTS_RATE] ?: 1.0f,
-                ttsPitch = p[Keys.TTS_PITCH] ?: 1.0f,
-                customLibreTranslateUrl = p[Keys.LIBRE_URL] ?: "",
-                customLibreTranslateApiKey = p[Keys.LIBRE_KEY] ?: "",
-                glossary = decodeGlossary(p[Keys.GLOSSARY_JSON]),
-                autoSaveSessions = p[Keys.AUTO_SAVE] ?: true
-            )
-            val next = transform(current)
+            val next = transform(readFromPrefs(p))
             p[Keys.SOURCE_LANG] = next.sourceLang
             p[Keys.TARGET_LANG] = next.targetLang
             p[Keys.FAVORITE_LANGS] = next.favoriteLangs.distinct().take(12).joinToString(",")
@@ -203,6 +136,29 @@ class SettingsRepository(private val context: Context) {
             p[Keys.OVERLAY_CINEMA_MODE] = next.overlayCinemaMode
             p[Keys.OVERLAY_BOTTOM_ANCHOR] = next.overlayBottomAnchor
 
+            p[Keys.YT_SUB_OFFSET_X] = next.ytSubOffsetX
+            p[Keys.YT_SUB_OFFSET_Y] = next.ytSubOffsetY
+            p[Keys.YT_SUB_FONT_SIZE] = next.ytSubFontSizeSp
+            p[Keys.YT_SUB_BG_OPACITY] = next.ytSubBgOpacity
+            p[Keys.YT_SUB_TEXT_COLOR] = next.ytSubTextColorHex
+            p[Keys.YT_SUB_ORIG_COLOR] = next.ytSubOriginalColorHex
+            p[Keys.YT_SUB_SHOW_ORIG] = next.ytSubShowOriginal
+            p[Keys.YT_SUB_SHOW_TRANS] = next.ytSubShowTranslated
+            p[Keys.YT_SUB_BOLD] = next.ytSubBold
+            p[Keys.YT_SUB_SHADOW] = next.ytSubShadow
+            p[Keys.YT_SUB_MAX_LINES] = next.ytSubMaxLines
+            p[Keys.YT_SUB_LINE_SPACING] = next.ytSubLineSpacingSp
+            p[Keys.YT_SUB_PADDING_H] = next.ytSubPaddingH
+            p[Keys.YT_SUB_CORNER_RADIUS] = next.ytSubCornerRadius
+            p[Keys.YT_SUB_WIDTH_PCT] = next.ytSubWidthPct
+            p[Keys.YT_SUB_ALIGN] = next.ytSubAlign
+            p[Keys.YT_SUB_LOCKED] = next.ytSubLocked
+            p[Keys.YT_SUB_SYNC_OFFSET_MS] = next.ytSubSyncOffsetMs
+            p[Keys.YT_PLAYBACK_SPEED] = next.ytPlaybackSpeed
+            p[Keys.YT_REPEAT_VIDEO] = next.ytRepeatVideo
+            p[Keys.YT_AUTO_SCROLL] = next.ytAutoScrollTranscript
+            p[Keys.YT_COMPACT_TRANSCRIPT] = next.ytCompactTranscript
+
             p[Keys.TTS_AUTO_LIVE] = next.ttsAutoSpeakLive
             p[Keys.TTS_AUTO_CONVERSE] = next.ttsAutoSpeakConverse
             p[Keys.TTS_RATE] = next.ttsSpeechRate
@@ -213,6 +169,79 @@ class SettingsRepository(private val context: Context) {
             p[Keys.GLOSSARY_JSON] = encodeGlossary(next.glossary)
             p[Keys.AUTO_SAVE] = next.autoSaveSessions
         }
+    }
+
+    private fun readFromPrefs(p: Preferences): AppSettings {
+        val d = AppSettings()
+        return AppSettings(
+            sourceLang = p[Keys.SOURCE_LANG] ?: d.sourceLang,
+            targetLang = p[Keys.TARGET_LANG] ?: d.targetLang,
+            favoriteLangs = p[Keys.FAVORITE_LANGS]?.split(",")?.filter { it.isNotBlank() } ?: d.favoriteLangs,
+            speechEngine = enumOrDefault(p[Keys.SPEECH_ENGINE], d.speechEngine),
+            audioSource = enumOrDefault(p[Keys.AUDIO_SOURCE], d.audioSource),
+            translationMode = enumOrDefault(p[Keys.TRANSLATION_MODE], d.translationMode),
+            displayMode = enumOrDefault(p[Keys.DISPLAY_MODE], d.displayMode),
+            themeStyle = enumOrDefault(p[Keys.THEME_STYLE], d.themeStyle),
+
+            captionFontSizeSp = p[Keys.CAPTION_FONT_SIZE] ?: d.captionFontSizeSp,
+            captionBold = p[Keys.CAPTION_BOLD] ?: d.captionBold,
+            captionBgOpacity = p[Keys.CAPTION_BG_OPACITY] ?: d.captionBgOpacity,
+            showTimestamps = p[Keys.SHOW_TIMESTAMPS] ?: d.showTimestamps,
+            showLatencyBadge = p[Keys.SHOW_LATENCY] ?: d.showLatencyBadge,
+            showSoundTags = p[Keys.SHOW_SOUND_TAGS] ?: d.showSoundTags,
+            showSpeakerLabels = p[Keys.SHOW_SPEAKER_LABELS] ?: d.showSpeakerLabels,
+            keepScreenOn = p[Keys.KEEP_SCREEN_ON] ?: d.keepScreenOn,
+            autoScroll = p[Keys.AUTO_SCROLL] ?: d.autoScroll,
+
+            muteBeepSound = p[Keys.MUTE_BEEP] ?: d.muteBeepSound,
+            autoRestart = p[Keys.AUTO_RESTART] ?: d.autoRestart,
+            smartPunctuation = p[Keys.SMART_PUNCT] ?: d.smartPunctuation,
+            profanityFilter = p[Keys.PROFANITY_FILTER] ?: d.profanityFilter,
+            vadThresholdDb = p[Keys.VAD_THRESHOLD_DB] ?: d.vadThresholdDb,
+            partialTranslateDebounceMs = p[Keys.PARTIAL_DEBOUNCE_MS] ?: d.partialTranslateDebounceMs,
+
+            overlayFontSizeSp = p[Keys.OVERLAY_FONT_SIZE] ?: d.overlayFontSizeSp,
+            overlayOpacity = p[Keys.OVERLAY_OPACITY] ?: d.overlayOpacity,
+            overlayWidthPercent = p[Keys.OVERLAY_WIDTH_PCT] ?: d.overlayWidthPercent,
+            overlayShowOriginal = p[Keys.OVERLAY_SHOW_ORIGINAL] ?: d.overlayShowOriginal,
+            overlayLocked = p[Keys.OVERLAY_LOCKED] ?: d.overlayLocked,
+            overlayAutoLaunch = p[Keys.OVERLAY_AUTO_LAUNCH] ?: d.overlayAutoLaunch,
+            overlayCinemaMode = p[Keys.OVERLAY_CINEMA_MODE] ?: d.overlayCinemaMode,
+            overlayBottomAnchor = p[Keys.OVERLAY_BOTTOM_ANCHOR] ?: d.overlayBottomAnchor,
+
+            ytSubOffsetX = p[Keys.YT_SUB_OFFSET_X] ?: d.ytSubOffsetX,
+            ytSubOffsetY = p[Keys.YT_SUB_OFFSET_Y] ?: d.ytSubOffsetY,
+            ytSubFontSizeSp = p[Keys.YT_SUB_FONT_SIZE] ?: d.ytSubFontSizeSp,
+            ytSubBgOpacity = p[Keys.YT_SUB_BG_OPACITY] ?: d.ytSubBgOpacity,
+            ytSubTextColorHex = p[Keys.YT_SUB_TEXT_COLOR] ?: d.ytSubTextColorHex,
+            ytSubOriginalColorHex = p[Keys.YT_SUB_ORIG_COLOR] ?: d.ytSubOriginalColorHex,
+            ytSubShowOriginal = p[Keys.YT_SUB_SHOW_ORIG] ?: d.ytSubShowOriginal,
+            ytSubShowTranslated = p[Keys.YT_SUB_SHOW_TRANS] ?: d.ytSubShowTranslated,
+            ytSubBold = p[Keys.YT_SUB_BOLD] ?: d.ytSubBold,
+            ytSubShadow = p[Keys.YT_SUB_SHADOW] ?: d.ytSubShadow,
+            ytSubMaxLines = p[Keys.YT_SUB_MAX_LINES] ?: d.ytSubMaxLines,
+            ytSubLineSpacingSp = p[Keys.YT_SUB_LINE_SPACING] ?: d.ytSubLineSpacingSp,
+            ytSubPaddingH = p[Keys.YT_SUB_PADDING_H] ?: d.ytSubPaddingH,
+            ytSubCornerRadius = p[Keys.YT_SUB_CORNER_RADIUS] ?: d.ytSubCornerRadius,
+            ytSubWidthPct = p[Keys.YT_SUB_WIDTH_PCT] ?: d.ytSubWidthPct,
+            ytSubAlign = p[Keys.YT_SUB_ALIGN] ?: d.ytSubAlign,
+            ytSubLocked = p[Keys.YT_SUB_LOCKED] ?: d.ytSubLocked,
+            ytSubSyncOffsetMs = p[Keys.YT_SUB_SYNC_OFFSET_MS] ?: d.ytSubSyncOffsetMs,
+            ytPlaybackSpeed = p[Keys.YT_PLAYBACK_SPEED] ?: d.ytPlaybackSpeed,
+            ytRepeatVideo = p[Keys.YT_REPEAT_VIDEO] ?: d.ytRepeatVideo,
+            ytAutoScrollTranscript = p[Keys.YT_AUTO_SCROLL] ?: d.ytAutoScrollTranscript,
+            ytCompactTranscript = p[Keys.YT_COMPACT_TRANSCRIPT] ?: d.ytCompactTranscript,
+
+            ttsAutoSpeakLive = p[Keys.TTS_AUTO_LIVE] ?: d.ttsAutoSpeakLive,
+            ttsAutoSpeakConverse = p[Keys.TTS_AUTO_CONVERSE] ?: d.ttsAutoSpeakConverse,
+            ttsSpeechRate = p[Keys.TTS_RATE] ?: d.ttsSpeechRate,
+            ttsPitch = p[Keys.TTS_PITCH] ?: d.ttsPitch,
+
+            customLibreTranslateUrl = p[Keys.LIBRE_URL] ?: d.customLibreTranslateUrl,
+            customLibreTranslateApiKey = p[Keys.LIBRE_KEY] ?: d.customLibreTranslateApiKey,
+            glossary = decodeGlossary(p[Keys.GLOSSARY_JSON]),
+            autoSaveSessions = p[Keys.AUTO_SAVE] ?: d.autoSaveSessions
+        )
     }
 
     private inline fun <reified T : Enum<T>> enumOrDefault(raw: String?, default: T): T {

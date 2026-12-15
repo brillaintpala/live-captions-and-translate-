@@ -82,24 +82,28 @@ jobs:
       - name: Rename APKs with version name
         run: |
           mkdir -p artifacts
-          cp app/build/outputs/apk/release/app-release.apk artifacts/VoxLive-v1.2.0-release.apk
-          cp app/build/outputs/apk/debug/app-debug.apk artifacts/VoxLive-v1.2.0-debug.apk
+          ls -lh app/build/outputs/apk/release/ app/build/outputs/apk/debug/
+          cp app/build/outputs/apk/release/app-arm64-v8a-release.apk artifacts/VoxLive-v1.3.0-arm64-v8a-release.apk
+          cp app/build/outputs/apk/release/app-armeabi-v7a-release.apk artifacts/VoxLive-v1.3.0-armeabi-v7a-release.apk
+          cp app/build/outputs/apk/debug/app-arm64-v8a-debug.apk artifacts/VoxLive-v1.3.0-arm64-v8a-debug.apk
           ls -lh artifacts/
           sha256sum artifacts/*.apk | tee artifacts/SHA256SUMS.txt
 
-      - name: Upload Release APK artifact
+      - name: Upload Release APK artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: VoxLive-v1.2.0-release-apk
-          path: artifacts/VoxLive-v1.2.0-release.apk
+          name: VoxLive-v1.3.0-release-apks
+          path: |
+            artifacts/VoxLive-v1.3.0-arm64-v8a-release.apk
+            artifacts/VoxLive-v1.3.0-armeabi-v7a-release.apk
           if-no-files-found: error
           retention-days: 30
 
       - name: Upload Debug APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: VoxLive-v1.2.0-debug-apk
-          path: artifacts/VoxLive-v1.2.0-debug.apk
+          name: VoxLive-v1.3.0-arm64-debug-apk
+          path: artifacts/VoxLive-v1.3.0-arm64-v8a-debug.apk
           if-no-files-found: error
           retention-days: 30
 
@@ -108,12 +112,13 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          TAG="v1.2.0-build-${{ github.run_number }}"
+          TAG="v1.3.0-build-${{ github.run_number }}"
           gh release create "$TAG" \
-            artifacts/VoxLive-v1.2.0-release.apk \
-            artifacts/VoxLive-v1.2.0-debug.apk \
+            artifacts/VoxLive-v1.3.0-arm64-v8a-release.apk \
+            artifacts/VoxLive-v1.3.0-armeabi-v7a-release.apk \
+            artifacts/VoxLive-v1.3.0-arm64-v8a-debug.apk \
             artifacts/SHA256SUMS.txt \
-            --title "VoxLive v1.2.0 — NewPipe Direct Tunnel (Build #${{ github.run_number }})" \
-            --notes "Automated native Android APK build for VoxLive v1.2.0 — now includes **NewPipeExtractor Direct YouTube Tunnel** with built-in Media3 ExoPlayer, **Share → VoxLive** support, VTT/SRT/TTML/XML caption extraction, look-ahead pre-translation, seekable transcripts, and full SRT/VTT/TXT export — **zero screen capture required**. Download **VoxLive-v1.2.0-release.apk** and install on Android 8.0+ (API 26+)." \
+            --title "VoxLive v1.3.0 — Compact Lucide UI & Custom Subtitles (Build #${{ github.run_number }})" \
+            --notes "Compact R8-minified per-ABI builds of VoxLive v1.3.0: minimal **Lucide** icon & monochrome zinc UI, **repositionable drag-anywhere subtitles** in the NewPipe Direct Player, full customization sheet (font size, opacity, colors, alignment, padding, corners, shadows, max lines, speed 0.25x–3.00x, timing sync offset -5s to +5s, repeat/loop), and much smaller APK size. Download **VoxLive-v1.3.0-arm64-v8a-release.apk** for modern Android phones (or **armeabi-v7a** for older 32-bit devices)." \
             --target "${{ github.sha }}"
-          echo "::notice::Published release $TAG with VoxLive v1.2.0 APKs"
+          echo "::notice::Published release $TAG with VoxLive v1.3.0 APKs"

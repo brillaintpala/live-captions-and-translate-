@@ -16,11 +16,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.PictureInPictureAlt
-import androidx.compose.material.icons.rounded.VolumeUp
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
@@ -51,6 +46,7 @@ import com.voxlive.captions.data.model.ThemeStyle
 import com.voxlive.captions.data.model.TranslationMode
 import com.voxlive.captions.ui.state.MainViewModel
 import com.voxlive.captions.ui.theme.VoxColors
+import com.voxlive.captions.ui.theme.LucideIcons
 
 @Composable
 fun SettingsScreen(
@@ -76,7 +72,7 @@ fun SettingsScreen(
         Surface(
             modifier = Modifier.fillMaxWidth(),
             color = MaterialTheme.colorScheme.surface.copy(alpha = settings.captionBgOpacity),
-            shape = RoundedCornerShape(16.dp),
+            shape = RoundedCornerShape(10.dp),
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f))
         ) {
             Column(modifier = Modifier.padding(14.dp)) {
@@ -257,7 +253,7 @@ fun SettingsScreen(
                 viewModel.updateSettings { s -> s.copy(overlayBottomAnchor = it) }
             }
             OutlinedButton(onClick = onOpenOverlayPermission, modifier = Modifier.fillMaxWidth()) {
-                Icon(Icons.Rounded.PictureInPictureAlt, null, Modifier.size(18.dp))
+                Icon(LucideIcons.PictureInPicture2, null, Modifier.size(18.dp))
                 Spacer(modifier = Modifier.width(6.dp))
                 Text("Manage 'Display Over Other Apps' Permission")
             }
@@ -289,7 +285,7 @@ fun SettingsScreen(
                 onClick = { viewModel.speak("VoxLive voice interpreter is ready.", "en") },
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Icon(Icons.Rounded.VolumeUp, null, Modifier.size(18.dp))
+                Icon(LucideIcons.Volume2, null, Modifier.size(18.dp))
                 Spacer(modifier = Modifier.width(6.dp))
                 Text("Test Voice Output")
             }
@@ -326,7 +322,7 @@ fun SettingsScreen(
                     glossaryFind = ""
                     glossaryReplace = ""
                 }) {
-                    Icon(Icons.Rounded.Add, contentDescription = "Add", tint = MaterialTheme.colorScheme.primary)
+                    Icon(LucideIcons.Plus, contentDescription = "Add", tint = MaterialTheme.colorScheme.primary)
                 }
             }
             settings.glossary.forEach { entry ->
@@ -348,7 +344,7 @@ fun SettingsScreen(
                             onClick = { viewModel.removeGlossaryEntry(entry.find) },
                             modifier = Modifier.size(28.dp)
                         ) {
-                            Icon(Icons.Rounded.Close, contentDescription = "Remove", modifier = Modifier.size(16.dp))
+                            Icon(LucideIcons.X, contentDescription = "Remove", modifier = Modifier.size(16.dp))
                         }
                     }
                 }
@@ -385,7 +381,7 @@ private fun SettingsSection(
     Surface(
         modifier = Modifier.fillMaxWidth(),
         color = MaterialTheme.colorScheme.surface,
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(10.dp),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
     ) {
         Column(

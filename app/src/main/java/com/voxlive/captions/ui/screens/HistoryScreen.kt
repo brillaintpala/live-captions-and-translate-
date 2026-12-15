@@ -18,14 +18,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.DeleteOutline
-import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material.icons.rounded.FileDownload
-import androidx.compose.material.icons.rounded.History
-import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
@@ -57,6 +49,7 @@ import com.voxlive.captions.engine.text.TextProcessor
 import com.voxlive.captions.ui.components.CaptionCard
 import com.voxlive.captions.ui.state.MainViewModel
 import com.voxlive.captions.ui.theme.VoxColors
+import com.voxlive.captions.ui.theme.LucideIcons
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -142,9 +135,9 @@ fun HistoryScreen(
                 value = query,
                 onValueChange = { query = it },
                 placeholder = { Text("Search sessions, quotes, translations…") },
-                leadingIcon = { Icon(Icons.Rounded.Search, null) },
+                leadingIcon = { Icon(LucideIcons.Search, null) },
                 singleLine = true,
-                shape = RoundedCornerShape(14.dp),
+                shape = RoundedCornerShape(8.dp),
                 modifier = Modifier.fillMaxWidth()
             )
 
@@ -160,7 +153,7 @@ fun HistoryScreen(
                 FilterChip(
                     selected = starredOnly,
                     onClick = { starredOnly = true },
-                    leadingIcon = { Icon(Icons.Rounded.Star, null, Modifier.size(16.dp), tint = VoxColors.Amber) },
+                    leadingIcon = { Icon(LucideIcons.Star, null, Modifier.size(16.dp), tint = VoxColors.Amber) },
                     label = { Text("Starred") }
                 )
             }
@@ -172,7 +165,7 @@ fun HistoryScreen(
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Icon(
-                            Icons.Rounded.History,
+                            LucideIcons.Clock,
                             null,
                             modifier = Modifier.size(48.dp),
                             tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
@@ -317,10 +310,10 @@ private fun SessionCard(
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(10.dp))
             .clickable(onClick = onClick),
         color = MaterialTheme.colorScheme.surface,
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(10.dp),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
     ) {
         Column(modifier = Modifier.padding(14.dp)) {
@@ -339,7 +332,7 @@ private fun SessionCard(
                     )
                 }
                 if (session.starredCount > 0) {
-                    Icon(Icons.Rounded.Star, null, tint = VoxColors.Amber, modifier = Modifier.size(16.dp))
+                    Icon(LucideIcons.Star, null, tint = VoxColors.Amber, modifier = Modifier.size(16.dp))
                     Text("${session.starredCount}", style = MaterialTheme.typography.labelSmall, color = VoxColors.Amber)
                 }
             }
@@ -358,13 +351,13 @@ private fun SessionCard(
                 horizontalArrangement = Arrangement.End
             ) {
                 IconButton(onClick = onRename, modifier = Modifier.size(34.dp)) {
-                    Icon(Icons.Rounded.Edit, contentDescription = "Rename", modifier = Modifier.size(18.dp))
+                    Icon(LucideIcons.Pencil, contentDescription = "Rename", modifier = Modifier.size(18.dp))
                 }
                 IconButton(onClick = onExport, modifier = Modifier.size(34.dp)) {
-                    Icon(Icons.Rounded.FileDownload, contentDescription = "Export", modifier = Modifier.size(18.dp))
+                    Icon(LucideIcons.Download, contentDescription = "Export", modifier = Modifier.size(18.dp))
                 }
                 IconButton(onClick = onDelete, modifier = Modifier.size(34.dp)) {
-                    Icon(Icons.Rounded.DeleteOutline, contentDescription = "Delete", tint = VoxColors.Crimson, modifier = Modifier.size(18.dp))
+                    Icon(LucideIcons.Trash2, contentDescription = "Delete", tint = VoxColors.Crimson, modifier = Modifier.size(18.dp))
                 }
             }
         }
@@ -407,7 +400,7 @@ private fun SessionDetailView(
             verticalAlignment = Alignment.CenterVertically
         ) {
             IconButton(onClick = onBack) {
-                Icon(Icons.Rounded.ArrowBack, contentDescription = "Back")
+                Icon(LucideIcons.ArrowLeft, contentDescription = "Back")
             }
             Column(modifier = Modifier.weight(1f)) {
                 Text(session.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -417,17 +410,17 @@ private fun SessionDetailView(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            IconButton(onClick = onRename) { Icon(Icons.Rounded.Edit, null) }
-            IconButton(onClick = onExport) { Icon(Icons.Rounded.FileDownload, null) }
-            IconButton(onClick = onDelete) { Icon(Icons.Rounded.DeleteOutline, null, tint = VoxColors.Crimson) }
+            IconButton(onClick = onRename) { Icon(LucideIcons.Pencil, null) }
+            IconButton(onClick = onExport) { Icon(LucideIcons.Download, null) }
+            IconButton(onClick = onDelete) { Icon(LucideIcons.Trash2, null, tint = VoxColors.Crimson) }
         }
         OutlinedTextField(
             value = innerQuery,
             onValueChange = { innerQuery = it },
             placeholder = { Text("Filter lines inside this transcript…") },
-            leadingIcon = { Icon(Icons.Rounded.Search, null) },
+            leadingIcon = { Icon(LucideIcons.Search, null) },
             singleLine = true,
-            shape = RoundedCornerShape(14.dp),
+            shape = RoundedCornerShape(8.dp),
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(bottom = 8.dp)

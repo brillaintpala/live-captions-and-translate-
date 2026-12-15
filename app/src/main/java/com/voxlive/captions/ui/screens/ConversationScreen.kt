@@ -23,14 +23,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.DeleteOutline
-import androidx.compose.material.icons.rounded.FlipCameraAndroid
-import androidx.compose.material.icons.rounded.Keyboard
-import androidx.compose.material.icons.rounded.Mic
-import androidx.compose.material.icons.rounded.Stop
-import androidx.compose.material.icons.rounded.SwapHoriz
-import androidx.compose.material.icons.rounded.VolumeUp
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -61,6 +53,7 @@ import com.voxlive.captions.ui.components.LanguagePickerSheet
 import com.voxlive.captions.ui.state.ConversationMessage
 import com.voxlive.captions.ui.state.MainViewModel
 import com.voxlive.captions.ui.theme.VoxColors
+import com.voxlive.captions.ui.theme.LucideIcons
 
 @Composable
 fun ConversationScreen(
@@ -210,7 +203,7 @@ fun ConversationScreen(
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         IconButton(onClick = { typeForSide = false }) {
-                            Icon(Icons.Rounded.Keyboard, contentDescription = "Type for B")
+                            Icon(LucideIcons.Keyboard, contentDescription = "Type for B")
                         }
                         Button(
                             onClick = { startTurn(false) },
@@ -222,7 +215,7 @@ fun ConversationScreen(
                             contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp)
                         ) {
                             Icon(
-                                if (activeSide == false) Icons.Rounded.Stop else Icons.Rounded.Mic,
+                                if (activeSide == false) LucideIcons.Square else LucideIcons.Mic,
                                 contentDescription = null
                             )
                             Spacer(modifier = Modifier.width(6.dp))
@@ -243,17 +236,17 @@ fun ConversationScreen(
             Row {
                 IconButton(onClick = { flipTopPanel = !flipTopPanel }) {
                     Icon(
-                        Icons.Rounded.FlipCameraAndroid,
+                        LucideIcons.RefreshCw,
                         contentDescription = "Flip top screen",
                         tint = if (flipTopPanel) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
                 IconButton(onClick = viewModel::swapLanguages) {
-                    Icon(Icons.Rounded.SwapHoriz, contentDescription = "Swap")
+                    Icon(LucideIcons.ArrowLeftRight, contentDescription = "Swap")
                 }
                 if (messages.isNotEmpty()) {
                     IconButton(onClick = viewModel::clearConversation) {
-                        Icon(Icons.Rounded.DeleteOutline, contentDescription = "Clear")
+                        Icon(LucideIcons.Trash2, contentDescription = "Clear")
                     }
                 }
             }
@@ -312,7 +305,7 @@ fun ConversationScreen(
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         IconButton(onClick = { typeForSide = true }) {
-                            Icon(Icons.Rounded.Keyboard, contentDescription = "Type for A")
+                            Icon(LucideIcons.Keyboard, contentDescription = "Type for A")
                         }
                         Button(
                             onClick = { startTurn(true) },
@@ -324,7 +317,7 @@ fun ConversationScreen(
                             contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp)
                         ) {
                             Icon(
-                                if (activeSide == true) Icons.Rounded.Stop else Icons.Rounded.Mic,
+                                if (activeSide == true) LucideIcons.Square else LucideIcons.Mic,
                                 contentDescription = null
                             )
                             Spacer(modifier = Modifier.width(6.dp))
@@ -405,7 +398,7 @@ private fun ConversationBubble(
         Surface(
             color = if (msg.fromSideA) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f)
             else MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.6f),
-            shape = RoundedCornerShape(14.dp),
+            shape = RoundedCornerShape(8.dp),
             modifier = Modifier.fillMaxWidth(0.88f)
         ) {
             Row(
@@ -425,7 +418,7 @@ private fun ConversationBubble(
                     )
                 }
                 IconButton(onClick = onSpeak, modifier = Modifier.size(34.dp)) {
-                    Icon(Icons.Rounded.VolumeUp, contentDescription = "Speak", modifier = Modifier.size(18.dp))
+                    Icon(LucideIcons.Volume2, contentDescription = "Speak", modifier = Modifier.size(18.dp))
                 }
             }
         }

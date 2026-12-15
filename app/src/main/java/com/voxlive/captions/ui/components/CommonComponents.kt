@@ -25,13 +25,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AutoAwesome
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.OfflineBolt
-import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -64,6 +57,7 @@ import com.voxlive.captions.data.model.CaptureStatus
 import com.voxlive.captions.data.model.LanguageCatalog
 import com.voxlive.captions.data.model.LanguageInfo
 import com.voxlive.captions.ui.theme.VoxColors
+import com.voxlive.captions.ui.theme.LucideIcons
 
 @Composable
 fun WaveformVisualizer(
@@ -197,7 +191,7 @@ fun LanguagePairBar(
     Surface(
         modifier = modifier.fillMaxWidth(),
         color = MaterialTheme.colorScheme.surface,
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(10.dp),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
     ) {
         Row(
@@ -222,7 +216,7 @@ fun LanguagePairBar(
                     .background(MaterialTheme.colorScheme.primaryContainer)
             ) {
                 Icon(
-                    imageVector = Icons.Rounded.SwapHoriz,
+                    imageVector = LucideIcons.ArrowLeftRight,
                     contentDescription = "Swap languages",
                     tint = MaterialTheme.colorScheme.primary
                 )
@@ -276,7 +270,7 @@ private fun LanguageChipButton(
                 )
                 if (offlineReady) {
                     Icon(
-                        imageVector = Icons.Rounded.OfflineBolt,
+                        imageVector = LucideIcons.Zap,
                         contentDescription = "Offline ML Kit supported",
                         modifier = Modifier.size(11.dp),
                         tint = VoxColors.Emerald
@@ -325,7 +319,7 @@ fun LanguagePickerSheet(
                     modifier = Modifier.weight(1f)
                 )
                 IconButton(onClick = onDismiss) {
-                    Icon(Icons.Rounded.Close, contentDescription = "Close")
+                    Icon(LucideIcons.X, contentDescription = "Close")
                 }
             }
             Spacer(modifier = Modifier.height(8.dp))
@@ -333,16 +327,16 @@ fun LanguagePickerSheet(
                 value = query,
                 onValueChange = { query = it },
                 placeholder = { Text("Search 70+ languages (English, Malayalam, Hindi…)") },
-                leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
+                leadingIcon = { Icon(LucideIcons.Search, contentDescription = null) },
                 trailingIcon = {
                     if (query.isNotEmpty()) {
                         IconButton(onClick = { query = "" }) {
-                            Icon(Icons.Rounded.Close, contentDescription = "Clear")
+                            Icon(LucideIcons.X, contentDescription = "Clear")
                         }
                     }
                 },
                 singleLine = true,
-                shape = RoundedCornerShape(14.dp),
+                shape = RoundedCornerShape(8.dp),
                 modifier = Modifier.fillMaxWidth()
             )
 
@@ -412,7 +406,7 @@ private fun LanguageRow(
         ) {
             if (lang.code == LanguageCatalog.AUTO_DETECT_CODE) {
                 Icon(
-                    imageVector = Icons.Rounded.AutoAwesome,
+                    imageVector = LucideIcons.Globe,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.size(20.dp)
@@ -474,7 +468,7 @@ private fun LanguageRow(
             if (selected) {
                 Spacer(modifier = Modifier.width(8.dp))
                 Icon(
-                    imageVector = Icons.Rounded.Check,
+                    imageVector = LucideIcons.Check,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.primary
                 )

@@ -16,13 +16,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.DeleteOutline
-import androidx.compose.material.icons.rounded.Download
-import androidx.compose.material.icons.rounded.OfflineBolt
-import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -51,6 +44,7 @@ import com.voxlive.captions.data.model.VoskDownloadState
 import com.voxlive.captions.data.model.VoskModelSpec
 import com.voxlive.captions.ui.state.MainViewModel
 import com.voxlive.captions.ui.theme.VoxColors
+import com.voxlive.captions.ui.theme.LucideIcons
 
 @Composable
 fun ModelsScreen(
@@ -105,9 +99,9 @@ fun ModelsScreen(
             value = query,
             onValueChange = { query = it },
             placeholder = { Text("Filter languages…") },
-            leadingIcon = { Icon(Icons.Rounded.Search, null) },
+            leadingIcon = { Icon(LucideIcons.Search, null) },
             singleLine = true,
-            shape = RoundedCornerShape(14.dp),
+            shape = RoundedCornerShape(8.dp),
             modifier = Modifier.fillMaxWidth()
         )
 
@@ -135,7 +129,7 @@ fun ModelsScreen(
                     modifier = Modifier.padding(10.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(Icons.Rounded.OfflineBolt, null, tint = VoxColors.Emerald, modifier = Modifier.size(18.dp))
+                    Icon(LucideIcons.Zap, null, tint = VoxColors.Emerald, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
                         "ML Kit neural packs (~30 MB each) translate completely offline in ~25ms with zero API keys.",
@@ -180,7 +174,7 @@ fun ModelsScreen(
                     modifier = Modifier.padding(10.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(Icons.Rounded.OfflineBolt, null, tint = VoxColors.Cyan, modifier = Modifier.size(18.dp))
+                    Icon(LucideIcons.Zap, null, tint = VoxColors.Cyan, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
                         "Vosk packs enable zero-beep continuous offline Mic AND universal Android 10+ App Audio capture (YouTube, Zoom, Podcasts).",
@@ -219,7 +213,7 @@ private fun MlKitPackRow(
     Surface(
         modifier = Modifier.fillMaxWidth(),
         color = MaterialTheme.colorScheme.surface,
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(8.dp),
         border = BorderStroke(
             1.dp,
             if (isDownloaded) VoxColors.Emerald.copy(alpha = 0.4f) else MaterialTheme.colorScheme.outlineVariant
@@ -242,14 +236,14 @@ private fun MlKitPackRow(
             when {
                 isBusy -> CircularProgressIndicator(modifier = Modifier.size(22.dp), strokeWidth = 2.dp)
                 isDownloaded -> {
-                    Icon(Icons.Rounded.CheckCircle, null, tint = VoxColors.Emerald, modifier = Modifier.size(20.dp))
+                    Icon(LucideIcons.CheckCircle, null, tint = VoxColors.Emerald, modifier = Modifier.size(20.dp))
                     IconButton(onClick = onDelete) {
-                        Icon(Icons.Rounded.DeleteOutline, contentDescription = "Delete", tint = VoxColors.Crimson)
+                        Icon(LucideIcons.Trash2, contentDescription = "Delete", tint = VoxColors.Crimson)
                     }
                 }
                 else -> {
                     TextButton(onClick = onDownload) {
-                        Icon(Icons.Rounded.Download, null, Modifier.size(18.dp))
+                        Icon(LucideIcons.Download, null, Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(4.dp))
                         Text("Get")
                     }
@@ -271,7 +265,7 @@ private fun VoskPackRow(
     Surface(
         modifier = Modifier.fillMaxWidth(),
         color = MaterialTheme.colorScheme.surface,
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(8.dp),
         border = BorderStroke(
             1.dp,
             if (isInstalled) VoxColors.Cyan.copy(alpha = 0.45f) else MaterialTheme.colorScheme.outlineVariant
@@ -294,18 +288,18 @@ private fun VoskPackRow(
                 when {
                     downloadState?.isDownloading == true || downloadState?.isExtracting == true -> {
                         IconButton(onClick = onCancel) {
-                            Icon(Icons.Rounded.Close, contentDescription = "Cancel")
+                            Icon(LucideIcons.X, contentDescription = "Cancel")
                         }
                     }
                     isInstalled -> {
-                        Icon(Icons.Rounded.CheckCircle, null, tint = VoxColors.Cyan, modifier = Modifier.size(20.dp))
+                        Icon(LucideIcons.CheckCircle, null, tint = VoxColors.Cyan, modifier = Modifier.size(20.dp))
                         IconButton(onClick = onDelete) {
-                            Icon(Icons.Rounded.DeleteOutline, contentDescription = "Delete", tint = VoxColors.Crimson)
+                            Icon(LucideIcons.Trash2, contentDescription = "Delete", tint = VoxColors.Crimson)
                         }
                     }
                     else -> {
                         TextButton(onClick = onDownload) {
-                            Icon(Icons.Rounded.Download, null, Modifier.size(18.dp))
+                            Icon(LucideIcons.Download, null, Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(4.dp))
                             Text("Get")
                         }

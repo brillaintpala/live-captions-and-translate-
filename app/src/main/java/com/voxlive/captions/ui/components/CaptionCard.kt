@@ -10,12 +10,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ContentCopy
-import androidx.compose.material.icons.rounded.Share
-import androidx.compose.material.icons.rounded.Star
-import androidx.compose.material.icons.rounded.StarOutline
-import androidx.compose.material.icons.rounded.VolumeUp
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -32,6 +26,7 @@ import com.voxlive.captions.data.model.CaptionSegment
 import com.voxlive.captions.data.model.DisplayMode
 import com.voxlive.captions.engine.text.TextProcessor
 import com.voxlive.captions.ui.theme.VoxColors
+import com.voxlive.captions.ui.theme.LucideIcons
 
 @Composable
 fun CaptionCard(
@@ -55,12 +50,12 @@ fun CaptionCard(
     Surface(
         modifier = modifier.fillMaxWidth(),
         color = MaterialTheme.colorScheme.surface.copy(alpha = cardAlpha),
-        shape = RoundedCornerShape(16.dp),
-        border = BorderStroke(
-            width = if (segment.isStarred) 1.5.dp else 1.dp,
-            color = if (segment.isStarred) VoxColors.Amber.copy(alpha = 0.7f)
-            else MaterialTheme.colorScheme.outlineVariant
-        )
+        shape = RoundedCornerShape(10.dp),
+            border = BorderStroke(
+                width = 1.dp,
+                color = if (segment.isStarred) VoxColors.Amber.copy(alpha = 0.6f)
+                else MaterialTheme.colorScheme.outline
+            )
     ) {
         Column(modifier = Modifier.padding(start = 14.dp, end = 8.dp, top = 10.dp, bottom = 6.dp)) {
             // Metadata strip
@@ -158,7 +153,7 @@ fun CaptionCard(
             ) {
                 IconButton(onClick = onSpeak, modifier = Modifier.size(34.dp)) {
                     Icon(
-                        imageVector = Icons.Rounded.VolumeUp,
+                        imageVector = LucideIcons.Volume2,
                         contentDescription = "Speak aloud",
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(18.dp)
@@ -166,7 +161,7 @@ fun CaptionCard(
                 }
                 IconButton(onClick = onCopy, modifier = Modifier.size(34.dp)) {
                     Icon(
-                        imageVector = Icons.Rounded.ContentCopy,
+                        imageVector = LucideIcons.Copy,
                         contentDescription = "Copy",
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(17.dp)
@@ -174,7 +169,7 @@ fun CaptionCard(
                 }
                 IconButton(onClick = onShare, modifier = Modifier.size(34.dp)) {
                     Icon(
-                        imageVector = Icons.Rounded.Share,
+                        imageVector = LucideIcons.Share2,
                         contentDescription = "Share",
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(17.dp)
@@ -182,7 +177,7 @@ fun CaptionCard(
                 }
                 IconButton(onClick = onToggleStar, modifier = Modifier.size(34.dp)) {
                     Icon(
-                        imageVector = if (segment.isStarred) Icons.Rounded.Star else Icons.Rounded.StarOutline,
+                        imageVector = if (segment.isStarred) LucideIcons.Star else LucideIcons.Star,
                         contentDescription = "Bookmark",
                         tint = if (segment.isStarred) VoxColors.Amber
                         else MaterialTheme.colorScheme.onSurfaceVariant,
