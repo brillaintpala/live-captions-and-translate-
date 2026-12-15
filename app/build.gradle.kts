@@ -1,0 +1,138 @@
+import java.io.File
+
+plugins {
+    alias(libs.plugins.android.application)
+    alias(libs.plugins.kotlin.android)
+    alias(libs.plugins.kotlin.compose)
+}
+
+android {
+    namespace = "com.voxlive.captions"
+    compileSdk = 35
+
+    defaultConfig {
+        applicationId = "com.voxlive.captions"
+        minSdk = 26
+        targetSdk = 35
+        versionCode = 1
+        versionName = "1.0.0"
+
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        vectorDrawables {
+            useSupportLibrary = true
+        }
+    }
+
+    val keystorePath = System.getenv("VOXLIVE_KEYSTORE_PATH")
+    val keystorePassword = System.getenv("VOXLIVE_KEYSTORE_PASSWORD")
+    val keyAliasName = System.getenv("VOXLIVE_KEY_ALIAS")
+    val keyPasswordValue = System.getenv("VOXLIVE_KEY_PASSWORD")
+    val hasReleaseKeystore = !keystorePath.isNullOrBlank() &&
+        File(keystorePath).exists() &&
+        !keystorePassword.isNullOrBlank() &&
+        !keyAliasName.isNullOrBlank() &&
+        !keyPasswordValue.isNullOrBlank()
+
+    signingConfigs {
+        if (hasReleaseKeystore) {
+            create("release") {
+                storeFile = File(keystorePath!!)
+                storePassword = keystorePassword
+                keyAlias = keyAliasName
+                keyPassword = keyPasswordValue
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            isMinifyEnabled = false
+            isShrinkResources = false
+            isDebuggable = false
+            signingConfig = if (hasReleaseKeystore) {
+                signingConfigs.getByName("release")
+            } else {
+                signingConfigs.getByName("debug")
+            }
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro"
+            )
+        }
+        debug {
+            applicationIdSuffix = ".debug"
+            versionNameSuffix = "-debug"
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    kotlinOptions {
+        jvmTarget = "17"
+    }
+
+    buildFeatures {
+        compose = true
+        buildConfig = true
+    }
+
+    packaging {
+        resources {
+            excludes += "/META-INF/{AL2.0,LGPL2.1}"
+            excludes += "/META-INF/DEPENDENCIES"
+        }
+        jniLibs {
+            pickFirsts += listOf(
+                "lib/arm64-v8a/libjnidispatch.so",
+                "lib/armeabi-v7a/libjnidispatch.so",
+                "lib/x86/libjnidispatch.so",
+                "lib/x86_64/libjnidispatch.so"
+            )
+        }
+    }
+
+    lint {
+        abortOnError = false
+        checkReleaseBuilds = false
+    }
+
+    testOptions {
+        unitTests.isReturnDefaultValues = true
+    }
+}
+
+dependencies {
+    implementation(libs.androidx.core.ktx)
+    implementation(libs.androidx.lifecycle.runtime.ktx)
+    implementation(libs.androidx.lifecycle.runtime.compose)
+    implementation(libs.androidx.lifecycle.viewmodel.compose)
+    implementation(libs.androidx.lifecycle.service)
+    implementation(libs.androidx.activity.compose)
+
+    implementation(platform(libs.androidx.compose.bom))
+    implementation(libs.androidx.ui)
+    implementation(libs.androidx.ui.graphics)
+    implementation(libs.androidx.ui.tooling.preview)
+    implementation(libs.androidx.material3)
+    implementation(libs.androidx.material.icons.extended)
+    implementation(libs.androidx.navigation.compose)
+    implementation(libs.androidx.datastore.preferences)
+    implementation(libs.kotlinx.coroutines.android)
+
+    // Free on-device AI: Google ML Kit Translation (59 offline languages) & Language ID (100+ languages)
+    implementation(libs.mlkit.translate)
+    implementation(libs.mlkit.language.id)
+
+    // Free offline streaming PCM ASR (enables zero-beep Mic + Android 10+ internal app audio capture)
+    implementation(libs.vosk.android)
+    implementation("net.java.dev.jna:jna:5.18.1@aar")
+
+    testImplementation(libs.junit)
+    testImplementation(libs.kotlinx.coroutines.test)
+    testImplementation(libs.org.json)
+
+    debugImplementation(libs.androidx.ui.tooling)
+}

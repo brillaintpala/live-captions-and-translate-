@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">VoxLive</string>
+    <string name="qs_tile_label">VoxLive</string>
+    <string name="notification_channel_name">Live Captions</string>
+    <string name="notification_channel_desc">Persistent controls while live captioning and translating</string>
+    <string name="notification_title_running">VoxLive Listening</string>
+    <string name="notification_title_paused">VoxLive Paused</string>
+    <string name="action_pause">Pause</string>
+    <string name="action_resume">Resume</string>
+    <string name="action_overlay">Overlay</string>
+    <string name="action_stop">Stop</string>
+</resources>

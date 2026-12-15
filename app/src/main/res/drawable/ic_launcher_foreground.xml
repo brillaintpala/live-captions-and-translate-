@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Outer caption bubble -->
+    <path
+        android:fillColor="#00E5FF"
+        android:pathData="M28,32h52c5.52,0 10,4.48 10,10v22c0,5.52 -4.48,10 -10,10H46l-13,11v-11h-5c-5.52,0 -10,-4.48 -10,-10V42c0,-5.52 4.48,-10 10,-10z" />
+    <!-- Inner dark screen -->
+    <path
+        android:fillColor="#0B1220"
+        android:pathData="M31,38h46c3.31,0 6,2.69 6,6v18c0,3.31 -2.69,6 -6,6H31c-3.31,0 -6,-2.69 -6,-6V44c0,-3.31 2.69,-6 6,-6z" />
+    <!-- Waveform bars inside bubble -->
+    <path
+        android:fillColor="#00E5FF"
+        android:pathData="M35,50h4v6h-4zM43,45h4v16h-4zM51,42h4v22h-4z" />
+    <path
+        android:fillColor="#10B981"
+        android:pathData="M59,46h4v14h-4zM67,49h4v8h-4z" />
+</vector>
