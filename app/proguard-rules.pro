@@ -29,6 +29,8 @@
 -dontwarn org.mozilla.javascript.**
 -dontwarn org.schabi.newpipe.**
 -dontwarn javax.annotation.**
+-dontwarn org.jspecify.annotations.**
+-dontwarn org.jetbrains.annotations.**
 -dontwarn com.google.errorprone.**
 -dontwarn com.google.j2objc.**
 -dontwarn org.checkerframework.**
