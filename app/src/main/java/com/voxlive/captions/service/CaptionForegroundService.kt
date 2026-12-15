@@ -7,10 +7,13 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.content.res.Configuration
 import android.media.projection.MediaProjection
 import android.media.projection.MediaProjectionManager
 import android.os.Build
+import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import com.voxlive.captions.MainActivity
@@ -61,6 +64,13 @@ class CaptionForegroundService : Service(), SpeechEngineListener {
             context = this,
             onTogglePause = { if (isPaused) resumeCapture() else pauseCapture() },
             onSwapLanguages = { swapLanguages() },
+            onFontDelta = { delta ->
+                serviceScope.launch {
+                    app.settingsRepository.update { s ->
+                        s.copy(overlayFontSizeSp = (s.overlayFontSizeSp + delta).coerceIn(12f, 34f))
+                    }
+                }
+            },
             onClose = { hideOverlay() },
             onOpenApp = { openMainActivity() }
         )
@@ -81,7 +91,8 @@ class CaptionForegroundService : Service(), SpeechEngineListener {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
-            ACTION_START -> startCapture()
+            ACTION_START -> startCapture(forceOverlay = false)
+            ACTION_START_YOUTUBE_MODE -> startCapture(forceOverlay = true)
             ACTION_PAUSE -> pauseCapture()
             ACTION_RESUME -> resumeCapture()
             ACTION_TOGGLE_OVERLAY -> toggleOverlay()
@@ -95,16 +106,23 @@ class CaptionForegroundService : Service(), SpeechEngineListener {
             }
             else -> {
                 if (app.runtimeState.value.status == CaptureStatus.IDLE) {
-                    startCapture()
+                    startCapture(forceOverlay = false)
                 }
             }
         }
         return START_NOT_STICKY
     }
 
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        if (overlayManager.isShowing) {
+            overlayManager.refreshLayoutForOrientation(app.currentSettings.value)
+        }
+    }
+
     override fun onBind(intent: Intent?): IBinder? = null
 
-    private fun startCapture() {
+    private fun startCapture(forceOverlay: Boolean = false) {
         val settings = app.currentSettings.value
         val needsProjection = settings.audioSource == AudioSourceMode.INTERNAL_AUDIO
 
@@ -155,7 +173,7 @@ class CaptionForegroundService : Service(), SpeechEngineListener {
 
         restartSpeechEngine(settings)
 
-        if (settings.overlayAutoLaunch && overlayManager.canDrawOverlays()) {
+        if ((forceOverlay || settings.overlayAutoLaunch) && overlayManager.canDrawOverlays()) {
             showOverlay()
         }
         updateNotification(isPaused = false)
@@ -173,14 +191,16 @@ class CaptionForegroundService : Service(), SpeechEngineListener {
                 override fun onStop() {
                     serviceScope.launch {
                         mediaProjection = null
+                        MediaProjectionHolder.clear()
                         if (app.currentSettings.value.audioSource == AudioSourceMode.INTERNAL_AUDIO) {
                             onError("App audio capture stopped by system.", isFatal = true)
                         }
                     }
                 }
-            }, null)
+            }, Handler(Looper.getMainLooper()))
             mediaProjection = proj
         }.onFailure { err ->
+            MediaProjectionHolder.clear()
             onError("App audio projection failed: ${err.message}", isFatal = true)
         }
     }
@@ -219,8 +239,14 @@ class CaptionForegroundService : Service(), SpeechEngineListener {
                 onError("Tap Start again and approve App Audio capture.", isFatal = true)
                 return null
             }
-            val voskDir = app.voskModelManager.getInstalledDirForLang(settings.sourceLang)
-            if (voskDir != null) {
+            val resolved = app.voskModelManager.getBestInstalledForLang(settings.sourceLang)
+            if (resolved != null) {
+                val (voskDir, spec) = resolved
+                if (settings.sourceLang == "auto" && spec != null) {
+                    app.runtimeState.update {
+                        it.copy(statusMessage = "YouTube Audio · ${spec.displayName} offline pack")
+                    }
+                }
                 return VoskSpeechEngine(
                     modelDir = voskDir,
                     audioSourceMode = AudioSourceMode.INTERNAL_AUDIO,
@@ -649,6 +675,7 @@ class CaptionForegroundService : Service(), SpeechEngineListener {
     companion object {
         const val NOTIFICATION_ID = 4201
         const val ACTION_START = "com.voxlive.captions.START"
+        const val ACTION_START_YOUTUBE_MODE = "com.voxlive.captions.START_YOUTUBE_MODE"
         const val ACTION_PAUSE = "com.voxlive.captions.PAUSE"
         const val ACTION_RESUME = "com.voxlive.captions.RESUME"
         const val ACTION_STOP = "com.voxlive.captions.STOP"
@@ -661,7 +688,9 @@ class CaptionForegroundService : Service(), SpeechEngineListener {
             val intent = Intent(context, CaptionForegroundService::class.java).apply {
                 this.action = action
             }
-            if (action == ACTION_START && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            if ((action == ACTION_START || action == ACTION_START_YOUTUBE_MODE) &&
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
+            ) {
                 context.startForegroundService(intent)
             } else {
                 context.startService(intent)

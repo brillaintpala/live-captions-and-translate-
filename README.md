@@ -8,6 +8,14 @@ No subscriptions. No API keys. Works completely offline.
 
 ## Key Features
 
+### Watch YouTube with Live Translated Subtitles
+1. Tap **"Watch YouTube with Live Subtitles"** on the **Live** screen.
+2. Follow the live 3-step readiness checklist right inside the sheet:
+   - Allow **Display over other apps**
+   - Pick **Phone Audio (Best)** (direct internal audio — works even with headphones & ignores room noise on Android 10+) or **Speaker / TV Mic** (for watching on a TV/laptop)
+   - One-tap download the recommended **Vosk Offline Audio Pack** (e.g., English US 40 MB) & optional **ML Kit** translate pack
+3. Tap **"Start Live Translate & Open YouTube"** — VoxLive launches a bottom-anchored **Cinema Subtitle Overlay** over YouTube videos, Shorts, and livestreams that auto-resizes in landscape fullscreen, auto-hides controls (tap bar to show `A−`/`A+`, swap, pause, collapse, close), and chunks nonstop speech cleanly via `SubtitleChunker`.
+
 ### Live Captions & Speed
 - **Dual Speech Engine**:
   - **Fast Speech** (`SpeechRecognizer`) — zero setup, streaming word-by-word partials, optional beep muting and continuous auto-restart.

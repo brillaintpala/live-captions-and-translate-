@@ -36,6 +36,22 @@ class TranslationCoordinator(
     private val online: OnlineTranslator = OnlineTranslator()
 ) {
     private val cache = TranslationLruCache(1024)
+    @Volatile
+    private var lastOnlinePartialAtMs: Long = 0L
+    @Volatile
+    private var lastOnlinePartialLen: Int = 0
+
+    private fun shouldTranslateOnlinePartial(text: String): Boolean {
+        val now = System.currentTimeMillis()
+        val enoughTime = now - lastOnlinePartialAtMs >= 850L
+        val enoughChange = text.length >= 8 && kotlin.math.abs(text.length - lastOnlinePartialLen) >= 6
+        if (enoughTime && enoughChange) {
+            lastOnlinePartialAtMs = now
+            lastOnlinePartialLen = text.length
+            return true
+        }
+        return false
+    }
 
     suspend fun translate(
         text: String,
@@ -93,8 +109,8 @@ class TranslationCoordinator(
                 }
             }
             TranslationMode.ONLINE_FAST -> {
-                // Skip flooding free online API with rapid partials
-                if (isPartial) {
+                // Throttled live partials keep non-ML-Kit targets (e.g. Malayalam) responsive on YouTube
+                if (isPartial && !shouldTranslateOnlinePartial(clean)) {
                     TranslationResult("", engine = "Online")
                 } else {
                     online.translate(
@@ -118,7 +134,7 @@ class TranslationCoordinator(
                     )
                     if (local.error == null && local.text.isNotBlank()) {
                         local
-                    } else if (!isPartial) {
+                    } else if (!isPartial || shouldTranslateOnlinePartial(clean)) {
                         online.translate(
                             text = clean,
                             sourceLang = resolvedSource,
@@ -130,8 +146,8 @@ class TranslationCoordinator(
                         local
                     }
                 } else {
-                    // Unsupported in ML Kit (e.g., Malayalam, Punjabi, Nepali, Sinhala) -> online fallback
-                    if (isPartial) {
+                    // Unsupported in ML Kit (e.g., Malayalam, Punjabi, Nepali, Sinhala) -> throttled live online fallback
+                    if (isPartial && !shouldTranslateOnlinePartial(clean)) {
                         TranslationResult("", engine = "Hybrid")
                     } else {
                         online.translate(

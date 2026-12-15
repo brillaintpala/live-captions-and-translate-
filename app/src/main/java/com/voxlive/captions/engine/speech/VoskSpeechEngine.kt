@@ -23,10 +23,14 @@ class VoskSpeechEngine(
     private var recognizer: Recognizer? = null
     private var audioCapture: AudioCaptureEngine? = null
     private var lastPartial: String = ""
+    private val chunker = SubtitleChunker(
+        maxWordsPerChunk = if (audioSourceMode == AudioSourceMode.INTERNAL_AUDIO) 12 else 14
+    )
     private val lock = Any()
 
     override fun start() {
         if (running.getAndSet(true)) return
+        chunker.reset()
         listener.onStatus("Loading offline model…")
 
         Thread({
@@ -83,16 +87,23 @@ class VoskSpeechEngine(
             val rec = recognizer ?: return
             val accepted = runCatching { rec.acceptWaveForm(samples, count) }.getOrDefault(false)
             if (accepted) {
-                val text = extractField(runCatching { rec.result }.getOrDefault(""), "text")
+                val rawFinal = extractField(runCatching { rec.result }.getOrDefault(""), "text")
+                val tail = chunker.onFinal(rawFinal)
                 lastPartial = ""
-                if (text.isNotBlank()) {
-                    listener.onFinal(text)
+                if (tail.isNotBlank()) {
+                    listener.onFinal(tail)
                 }
             } else {
-                val partial = extractField(runCatching { rec.partialResult }.getOrDefault(""), "partial")
-                if (partial.isNotBlank() && partial != lastPartial) {
-                    lastPartial = partial
-                    listener.onPartial(partial)
+                val rawPartial = extractField(runCatching { rec.partialResult }.getOrDefault(""), "partial")
+                if (rawPartial.isNotBlank()) {
+                    val (completed, trailing) = chunker.onPartial(rawPartial)
+                    completed.forEach { chunk ->
+                        if (chunk.isNotBlank()) listener.onFinal(chunk)
+                    }
+                    if (trailing.isNotBlank() && trailing != lastPartial) {
+                        lastPartial = trailing
+                        listener.onPartial(trailing)
+                    }
                 }
             }
         }
@@ -105,7 +116,8 @@ class VoskSpeechEngine(
 
         synchronized(lock) {
             recognizer?.let { rec ->
-                val tail = extractField(runCatching { rec.finalResult }.getOrDefault(""), "text")
+                val rawTail = extractField(runCatching { rec.finalResult }.getOrDefault(""), "text")
+                val tail = chunker.onFinal(rawTail)
                 if (tail.isNotBlank()) listener.onFinal(tail)
                 runCatching { rec.close() }
             }
@@ -113,6 +125,7 @@ class VoskSpeechEngine(
             model?.let { m -> runCatching { m.close() } }
             model = null
         }
+        chunker.reset()
     }
 
     private fun extractField(json: String, field: String): String {

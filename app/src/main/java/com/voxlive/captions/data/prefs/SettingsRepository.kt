@@ -59,6 +59,8 @@ class SettingsRepository(private val context: Context) {
         val OVERLAY_SHOW_ORIGINAL = booleanPreferencesKey("overlay_show_original")
         val OVERLAY_LOCKED = booleanPreferencesKey("overlay_locked")
         val OVERLAY_AUTO_LAUNCH = booleanPreferencesKey("overlay_auto_launch")
+        val OVERLAY_CINEMA_MODE = booleanPreferencesKey("overlay_cinema_mode")
+        val OVERLAY_BOTTOM_ANCHOR = booleanPreferencesKey("overlay_bottom_anchor")
 
         val TTS_AUTO_LIVE = booleanPreferencesKey("tts_auto_live")
         val TTS_AUTO_CONVERSE = booleanPreferencesKey("tts_auto_converse")
@@ -106,6 +108,8 @@ class SettingsRepository(private val context: Context) {
             overlayShowOriginal = p[Keys.OVERLAY_SHOW_ORIGINAL] ?: true,
             overlayLocked = p[Keys.OVERLAY_LOCKED] ?: false,
             overlayAutoLaunch = p[Keys.OVERLAY_AUTO_LAUNCH] ?: false,
+            overlayCinemaMode = p[Keys.OVERLAY_CINEMA_MODE] ?: true,
+            overlayBottomAnchor = p[Keys.OVERLAY_BOTTOM_ANCHOR] ?: true,
 
             ttsAutoSpeakLive = p[Keys.TTS_AUTO_LIVE] ?: false,
             ttsAutoSpeakConverse = p[Keys.TTS_AUTO_CONVERSE] ?: true,
@@ -152,6 +156,8 @@ class SettingsRepository(private val context: Context) {
                 overlayShowOriginal = p[Keys.OVERLAY_SHOW_ORIGINAL] ?: true,
                 overlayLocked = p[Keys.OVERLAY_LOCKED] ?: false,
                 overlayAutoLaunch = p[Keys.OVERLAY_AUTO_LAUNCH] ?: false,
+                overlayCinemaMode = p[Keys.OVERLAY_CINEMA_MODE] ?: true,
+                overlayBottomAnchor = p[Keys.OVERLAY_BOTTOM_ANCHOR] ?: true,
                 ttsAutoSpeakLive = p[Keys.TTS_AUTO_LIVE] ?: false,
                 ttsAutoSpeakConverse = p[Keys.TTS_AUTO_CONVERSE] ?: true,
                 ttsSpeechRate = p[Keys.TTS_RATE] ?: 1.0f,
@@ -194,6 +200,8 @@ class SettingsRepository(private val context: Context) {
             p[Keys.OVERLAY_SHOW_ORIGINAL] = next.overlayShowOriginal
             p[Keys.OVERLAY_LOCKED] = next.overlayLocked
             p[Keys.OVERLAY_AUTO_LAUNCH] = next.overlayAutoLaunch
+            p[Keys.OVERLAY_CINEMA_MODE] = next.overlayCinemaMode
+            p[Keys.OVERLAY_BOTTOM_ANCHOR] = next.overlayBottomAnchor
 
             p[Keys.TTS_AUTO_LIVE] = next.ttsAutoSpeakLive
             p[Keys.TTS_AUTO_CONVERSE] = next.ttsAutoSpeakConverse

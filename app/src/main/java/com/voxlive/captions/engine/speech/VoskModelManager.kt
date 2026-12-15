@@ -51,6 +51,34 @@ class VoskModelManager(context: Context) {
         return if (isValidModelDir(dir)) dir else null
     }
 
+    /**
+     * Resolves the best installed Vosk offline model for the requested language:
+     * exact match -> base language match -> installed English model -> any installed model
+     * (useful when source language is set to "auto" during YouTube App Audio capture).
+     */
+    fun getBestInstalledForLang(langCode: String): Pair<File, VoskModelSpec?>? {
+        if (langCode != LanguageCatalog.AUTO_DETECT_CODE) {
+            val exact = LanguageCatalog.findVoskModelForLang(langCode)
+            if (exact != null) {
+                val dir = File(rootDir, exact.id)
+                if (isValidModelDir(dir)) return dir to exact
+            }
+            return null
+        }
+        // Auto-detect mode: prefer English US, then English India, then any installed pack
+        val preferredIds = listOf("vosk-model-small-en-us-0.15", "vosk-model-small-en-in-0.4")
+        for (id in preferredIds) {
+            val dir = File(rootDir, id)
+            if (isValidModelDir(dir)) {
+                return dir to LanguageCatalog.voskModels.firstOrNull { it.id == id }
+            }
+        }
+        val firstInstalled = rootDir.listFiles()?.firstOrNull { it.isDirectory && isValidModelDir(it) }
+            ?: return null
+        val spec = LanguageCatalog.voskModels.firstOrNull { it.id == firstInstalled.name }
+        return firstInstalled to spec
+    }
+
     fun getInstalledDirById(modelId: String): File? {
         val dir = File(rootDir, modelId)
         return if (isValidModelDir(dir)) dir else null

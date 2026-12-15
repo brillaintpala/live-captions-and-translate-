@@ -47,6 +47,8 @@ class MainActivity : ComponentActivity() {
 
     private val viewModel: MainViewModel by viewModels()
     private var pendingMicAction: (() -> Unit)? = null
+    private var pendingYouTubeLaunchAfterProjection = false
+    private var pendingOpenYouTubeAfterStart = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -68,10 +70,19 @@ class MainActivity : ComponentActivity() {
             val mediaProjectionLauncher = rememberLauncherForActivityResult(
                 ActivityResultContracts.StartActivityForResult()
             ) { result ->
+                val isYtMode = pendingYouTubeLaunchAfterProjection
+                val openYt = pendingOpenYouTubeAfterStart
+                pendingYouTubeLaunchAfterProjection = false
+                pendingOpenYouTubeAfterStart = false
                 if (result.resultCode == Activity.RESULT_OK && result.data != null) {
                     MediaProjectionHolder.store(result.resultCode, result.data)
                     viewModel.setAudioSource(AudioSourceMode.INTERNAL_AUDIO)
-                    viewModel.startLiveService()
+                    if (isYtMode) {
+                        viewModel.startYouTubeOverlayService()
+                        if (openYt) viewModel.launchYouTubeApp()
+                    } else {
+                        viewModel.startLiveService()
+                    }
                 } else {
                     viewModel.notify("App audio capture permission cancelled")
                 }
@@ -151,6 +162,41 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
+            fun requestYouTubeMode(mode: AudioSourceMode, openYouTubeApp: Boolean) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.canDrawOverlays(this)) {
+                    viewModel.notify("First enable 'Display over other apps' so captions float over YouTube")
+                    openOverlaySettings()
+                    return
+                }
+                ensureMicPermission {
+                    if (mode == AudioSourceMode.INTERNAL_AUDIO) {
+                        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+                            viewModel.notify("Internal App Audio needs Android 10+ — switching to Room Mic")
+                            MediaProjectionHolder.clear()
+                            viewModel.setAudioSource(AudioSourceMode.MICROPHONE)
+                            viewModel.startYouTubeOverlayService()
+                            if (openYouTubeApp) viewModel.launchYouTubeApp()
+                            return@ensureMicPermission
+                        }
+                        if (MediaProjectionHolder.hasConsent()) {
+                            viewModel.setAudioSource(AudioSourceMode.INTERNAL_AUDIO)
+                            viewModel.startYouTubeOverlayService()
+                            if (openYouTubeApp) viewModel.launchYouTubeApp()
+                        } else {
+                            pendingYouTubeLaunchAfterProjection = true
+                            pendingOpenYouTubeAfterStart = openYouTubeApp
+                            val mgr = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
+                            mediaProjectionLauncher.launch(mgr.createScreenCaptureIntent())
+                        }
+                    } else {
+                        MediaProjectionHolder.clear()
+                        viewModel.setAudioSource(AudioSourceMode.MICROPHONE)
+                        viewModel.startYouTubeOverlayService()
+                        if (openYouTubeApp) viewModel.launchYouTubeApp()
+                    }
+                }
+            }
+
             LaunchedEffect(intent?.action) {
                 if (intent?.action == ACTION_QUICK_START) {
                     intent.action = null
@@ -181,6 +227,8 @@ class MainActivity : ComponentActivity() {
                             viewModel = viewModel,
                             onRequestStart = ::requestStartCapture,
                             onRequestOverlay = ::requestOverlayToggle,
+                            onRequestYouTubeMode = ::requestYouTubeMode,
+                            onOpenOverlayPermission = ::openOverlaySettings,
                             modifier = Modifier.padding(innerPadding)
                         )
                         VoxTab.CONVERSE -> ConversationScreen(

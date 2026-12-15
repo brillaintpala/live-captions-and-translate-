@@ -250,6 +250,12 @@ fun SettingsScreen(
             SwitchRow("Auto-Open Overlay", "Show floating bar whenever Live starts", settings.overlayAutoLaunch) {
                 viewModel.updateSettings { s -> s.copy(overlayAutoLaunch = it) }
             }
+            SwitchRow("Cinema Subtitle Mode", "Auto-hide buttons while watching YouTube (tap bar to show)", settings.overlayCinemaMode) {
+                viewModel.updateSettings { s -> s.copy(overlayCinemaMode = it) }
+            }
+            SwitchRow("Bottom Subtitle Position", "Anchor overlay at bottom like YouTube CC (still draggable)", settings.overlayBottomAnchor) {
+                viewModel.updateSettings { s -> s.copy(overlayBottomAnchor = it) }
+            }
             OutlinedButton(onClick = onOpenOverlayPermission, modifier = Modifier.fillMaxWidth()) {
                 Icon(Icons.Rounded.PictureInPictureAlt, null, Modifier.size(18.dp))
                 Spacer(modifier = Modifier.width(6.dp))

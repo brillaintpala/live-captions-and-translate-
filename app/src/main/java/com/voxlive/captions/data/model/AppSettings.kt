@@ -71,6 +71,8 @@ data class AppSettings(
     val overlayShowOriginal: Boolean = true,
     val overlayLocked: Boolean = false,
     val overlayAutoLaunch: Boolean = false,
+    val overlayCinemaMode: Boolean = true,
+    val overlayBottomAnchor: Boolean = true,
 
     // TTS / Voice Interpreter
     val ttsAutoSpeakLive: Boolean = false,

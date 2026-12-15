@@ -79,6 +79,7 @@ import com.voxlive.captions.ui.components.LanguagePickerSheet
 import com.voxlive.captions.ui.components.LatencyBadge
 import com.voxlive.captions.ui.components.StatusLedPill
 import com.voxlive.captions.ui.components.WaveformVisualizer
+import com.voxlive.captions.ui.components.YouTubeModeSheet
 import com.voxlive.captions.ui.state.MainViewModel
 import com.voxlive.captions.ui.theme.VoxColors
 
@@ -88,6 +89,8 @@ fun LiveScreen(
     viewModel: MainViewModel,
     onRequestStart: (AudioSourceMode) -> Unit,
     onRequestOverlay: () -> Unit,
+    onRequestYouTubeMode: (AudioSourceMode, openYouTubeApp: Boolean) -> Unit,
+    onOpenOverlayPermission: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val settings by viewModel.settings.collectAsState()
@@ -101,6 +104,7 @@ fun LiveScreen(
     var showTargetPicker by remember { mutableStateOf(false) }
     var showQuickType by remember { mutableStateOf(false) }
     var showExportSheet by remember { mutableStateOf(false) }
+    var showYouTubeSheet by remember { mutableStateOf(false) }
 
     val listState = rememberLazyListState()
     val isListening = state.status == CaptureStatus.LISTENING || state.status == CaptureStatus.STARTING
@@ -186,6 +190,60 @@ fun LiveScreen(
             onPickTarget = { showTargetPicker = true },
             onSwap = { viewModel.swapLanguages() }
         )
+
+        // One-tap YouTube Live Translate launcher banner
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 8.dp)
+                .clip(RoundedCornerShape(14.dp))
+                .clickable { showYouTubeSheet = true },
+            color = Color(0xFFFF0033).copy(alpha = 0.12f),
+            shape = RoundedCornerShape(14.dp),
+            border = BorderStroke(1.dp, Color(0xFFFF2B55).copy(alpha = 0.38f))
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 9.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(30.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(Color(0xFFFF0033)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.PlayArrow,
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Watch YouTube with Live Subtitles",
+                        style = MaterialTheme.typography.titleMedium.copy(fontSize = 14.sp),
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = "Floating cinema subtitles over videos, Shorts & livestreams",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1
+                    )
+                }
+                Text(
+                    text = "OPEN →",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = Color(0xFFFF4D6D),
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        }
 
         // Error banner if any
         AnimatedVisibility(visible = !state.errorMessage.isNullOrBlank()) {
@@ -611,6 +669,15 @@ fun LiveScreen(
                 }
             }
         }
+    }
+
+    if (showYouTubeSheet) {
+        YouTubeModeSheet(
+            viewModel = viewModel,
+            onOpenOverlayPermission = onOpenOverlayPermission,
+            onStartYouTubeMode = onRequestYouTubeMode,
+            onDismiss = { showYouTubeSheet = false }
+        )
     }
 }
 

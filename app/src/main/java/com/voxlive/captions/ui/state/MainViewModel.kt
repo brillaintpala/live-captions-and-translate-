@@ -202,6 +202,26 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         CaptionForegroundService.sendAction(app, CaptionForegroundService.ACTION_START)
     }
 
+    fun startYouTubeOverlayService() {
+        CaptionForegroundService.sendAction(app, CaptionForegroundService.ACTION_START_YOUTUBE_MODE)
+    }
+
+    fun launchYouTubeApp() {
+        val pm = app.packageManager
+        val launchIntent = pm.getLaunchIntentForPackage("com.google.android.youtube")
+        if (launchIntent != null) {
+            launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            runCatching { app.startActivity(launchIntent) }
+                .onFailure { notify("Open YouTube — captions will float on top") }
+        } else {
+            val webIntent = Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://m.youtube.com")).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            runCatching { app.startActivity(webIntent) }
+                .onFailure { notify("Open any video app — captions will float on top") }
+        }
+    }
+
     fun pauseLiveService() {
         CaptionForegroundService.sendAction(app, CaptionForegroundService.ACTION_PAUSE)
     }
