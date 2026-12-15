@@ -1,5 +1,6 @@
 package com.voxlive.captions.engine.youtube
 
+import kotlinx.coroutines.delay
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import okhttp3.OkHttpClient
 import okhttp3.RequestBody.Companion.toRequestBody
@@ -11,7 +12,7 @@ import java.util.concurrent.TimeUnit
 
 class OkHttpNewPipeDownloader : Downloader() {
 
-    private val client: OkHttpClient = OkHttpClient.Builder()
+    val client: OkHttpClient = OkHttpClient.Builder()
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(25, TimeUnit.SECONDS)
         .followRedirects(true)
@@ -47,7 +48,7 @@ class OkHttpNewPipeDownloader : Downloader() {
 
         client.newCall(reqBuilder.build()).execute().use { res ->
             if (res.code == 429) {
-                throw ReCaptchaException("Rate-limited by platform (HTTP 429)", url)
+                throw ReCaptchaException("Rate-limited by YouTube (HTTP 429). Try again shortly.", url)
             }
             val responseBody = res.body?.string()
             val latestUrl = res.request.url.toString()
@@ -61,18 +62,37 @@ class OkHttpNewPipeDownloader : Downloader() {
         }
     }
 
-    fun fetchText(url: String): String {
-        val req = okhttp3.Request.Builder()
-            .url(url)
-            .get()
-            .header("User-Agent", USER_AGENT)
-            .build()
-        client.newCall(req).execute().use { res ->
-            if (!res.isSuccessful) {
-                throw IllegalStateException("Subtitle fetch failed (HTTP ${res.code})")
+    /** Fetches raw text (subtitles) with 1 automatic backoff retry on HTTP 429 / 503. */
+    suspend fun fetchText(url: String): String {
+        val delays = listOf(0L, 650L)
+        var lastError: Exception? = null
+        for (waitMs in delays) {
+            if (waitMs > 0L) delay(waitMs)
+            try {
+                val req = okhttp3.Request.Builder()
+                    .url(url)
+                    .get()
+                    .header("User-Agent", USER_AGENT)
+                    .build()
+                client.newCall(req).execute().use { res ->
+                    if (res.code == 429 || res.code == 503) {
+                        lastError = IllegalStateException(
+                            if (res.code == 429) "YouTube rate-limited this caption track (HTTP 429). Switch to on-device translate or retry."
+                            else "Subtitle server busy (HTTP 503)."
+                        )
+                        return@use
+                    }
+                    if (!res.isSuccessful) {
+                        throw IllegalStateException("Subtitle fetch failed (HTTP ${res.code})")
+                    }
+                    return res.body?.string().orEmpty()
+                }
+            } catch (e: Exception) {
+                lastError = e
+                if (e.message?.contains("HTTP 404") == true) throw e
             }
-            return res.body?.string().orEmpty()
         }
+        throw lastError ?: IllegalStateException("Could not download subtitle track.")
     }
 
     companion object {

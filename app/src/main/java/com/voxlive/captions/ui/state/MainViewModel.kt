@@ -440,6 +440,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun getBestVoskModelDir(langCode: String): java.io.File? {
+        return app.voskModelManager.getBestInstalledForLang(langCode)?.first
+            ?: app.voskModelManager.getBestInstalledForLang("auto")?.first
+    }
+
     fun buildLiveSessionSnapshot(): TranscriptSession? {
         val segs = runtimeState.value.segments
         if (segs.isEmpty()) return null

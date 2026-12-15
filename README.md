@@ -8,8 +8,9 @@ No subscriptions. No API keys. Works completely offline.
 
 ## Key Features
 
-- **Minimal Lucide UI (`v1.3.0`)**: Monochrome zinc design system with `1.dp` hairline borders, compact typography, and 65 geometric stroke icons from [Lucide](https://github.com/lucide-icons/lucide) (ISC License) — replacing `material-icons-extended`.
-- **Compact R8 Per-ABI Builds (`v1.3.0`)**: Release builds enable R8 minification, resource shrinking, and per-ABI splits (`arm64-v8a` / `armeabi-v7a`) for a dramatically smaller APK download.
+- **Pure YouTube UI & Live PCM Captions (`v1.4.0`)**: Authentic `#0F0F0F` YouTube watch/feed UI inside the in-app player — **Trending feed**, **live Search**, **Description + Chapters**, **Like/View/Subscriber metadata**, **Comments preview + paginated Comments sheet**, and **Related/Up Next videos**. **Translate captions** (`Off` / `On-device ML Kit` / `Smart Hybrid` / optional `YouTube tlang=`) lives right inside the **Captions (`CC`)** menu. Includes the `-orig` auto-dubbed caption fix with HTTP 429 retry, Media3 **`TeeAudioProcessor` → Vosk** live PCM bridge for caption-less videos & local files (zero screen capture / zero mic), Next Player swipe gestures (brightness / volume / seek), Fit/Stretch/Crop, external `.SRT`/`.VTT` loader, and custom overlap-free controls.
+- **Minimal Lucide UI (`v1.3.0`)**: Monochrome zinc design system with `1.dp` hairline borders, compact typography, and **80** geometric stroke icons from [Lucide](https://github.com/lucide-icons/lucide) (ISC License) — replacing `material-icons-extended`.
+- **Compact R8 Per-ABI Builds (`v1.3.0+`)**: Release builds enable R8 minification, resource shrinking, and per-ABI splits (`arm64-v8a` / `armeabi-v7a`) for a dramatically smaller APK download (~31 MB arm64-v8a / ~25 MB armeabi-v7a).
 - **Customizable Direct YouTube Player (`v1.3.0`)**: Freely drag subtitles anywhere on the video frame (portrait & fullscreen landscape), double-tap to center, lock position, and customize everything via a 3-tab sheet (**Position**, **Style**, **Playback**) including font size (`8.5–24 sp`), opacity (`0–100%`), color swatches, alignment, max lines, corners, padding, shadows, continuous speed (`0.25x–3.00x`), timing sync offset (`-5s` to `+5s`), and loop/audio-only toggles.
 
 ### Watch YouTube with Live Translated Subtitles

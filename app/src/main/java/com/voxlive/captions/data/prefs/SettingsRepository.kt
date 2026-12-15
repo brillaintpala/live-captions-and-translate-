@@ -84,6 +84,9 @@ class SettingsRepository(private val context: Context) {
         val YT_REPEAT_VIDEO = booleanPreferencesKey("yt_repeat_video")
         val YT_AUTO_SCROLL = booleanPreferencesKey("yt_auto_scroll")
         val YT_COMPACT_TRANSCRIPT = booleanPreferencesKey("yt_compact_transcript")
+        val YT_TRANSLATE_MODE = stringPreferencesKey("yt_translate_mode")
+        val YT_RESIZE_MODE = stringPreferencesKey("yt_resize_mode")
+        val YT_VOSK_FALLBACK = booleanPreferencesKey("yt_vosk_fallback")
 
         val TTS_AUTO_LIVE = booleanPreferencesKey("tts_auto_live")
         val TTS_AUTO_CONVERSE = booleanPreferencesKey("tts_auto_converse")
@@ -158,6 +161,9 @@ class SettingsRepository(private val context: Context) {
             p[Keys.YT_REPEAT_VIDEO] = next.ytRepeatVideo
             p[Keys.YT_AUTO_SCROLL] = next.ytAutoScrollTranscript
             p[Keys.YT_COMPACT_TRANSCRIPT] = next.ytCompactTranscript
+            p[Keys.YT_TRANSLATE_MODE] = next.ytTranslateMode
+            p[Keys.YT_RESIZE_MODE] = next.ytResizeMode
+            p[Keys.YT_VOSK_FALLBACK] = next.ytVoskFallbackEnabled
 
             p[Keys.TTS_AUTO_LIVE] = next.ttsAutoSpeakLive
             p[Keys.TTS_AUTO_CONVERSE] = next.ttsAutoSpeakConverse
@@ -231,6 +237,9 @@ class SettingsRepository(private val context: Context) {
             ytRepeatVideo = p[Keys.YT_REPEAT_VIDEO] ?: d.ytRepeatVideo,
             ytAutoScrollTranscript = p[Keys.YT_AUTO_SCROLL] ?: d.ytAutoScrollTranscript,
             ytCompactTranscript = p[Keys.YT_COMPACT_TRANSCRIPT] ?: d.ytCompactTranscript,
+            ytTranslateMode = p[Keys.YT_TRANSLATE_MODE] ?: d.ytTranslateMode,
+            ytResizeMode = p[Keys.YT_RESIZE_MODE] ?: d.ytResizeMode,
+            ytVoskFallbackEnabled = p[Keys.YT_VOSK_FALLBACK] ?: d.ytVoskFallbackEnabled,
 
             ttsAutoSpeakLive = p[Keys.TTS_AUTO_LIVE] ?: d.ttsAutoSpeakLive,
             ttsAutoSpeakConverse = p[Keys.TTS_AUTO_CONVERSE] ?: d.ttsAutoSpeakConverse,

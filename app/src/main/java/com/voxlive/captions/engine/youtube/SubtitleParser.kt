@@ -168,6 +168,17 @@ object SubtitleParser {
             .trim()
     }
 
+    /** Strips HTML tags while preserving line breaks (for YouTube descriptions & comments). */
+    fun stripHtml(raw: String): String {
+        if (raw.isBlank()) return ""
+        return decodeEntities(raw)
+            .replace(Regex("""<br\s*/?>""", RegexOption.IGNORE_CASE), "\n")
+            .replace(Regex("""</p>""", RegexOption.IGNORE_CASE), "\n\n")
+            .replace(tagRegex, "")
+            .replace(Regex("""\n{3,}"""), "\n\n")
+            .trim()
+    }
+
     /** Finds the active cue index at the current ExoPlayer playback position using binary search. */
     fun findActiveCueIndex(cues: List<SubtitleCue>, positionMs: Long): Int {
         if (cues.isEmpty()) return -1

@@ -10,33 +10,18 @@ import androidx.compose.ui.unit.dp
 
 /**
  * Authentic 24x24 geometric stroke icons from Lucide (https://github.com/lucide-icons/lucide).
- * Replaces `material-icons-extended` to reduce APK size and match the crisp Lucide aesthetic.
- *
- * ISC License
- * Copyright (c) 2026 Lucide Icons and Contributors
- * Permission to use, copy, modify, and/or distribute this software for any purpose with or
- * without fee is hereby granted, provided that the above copyright notice and this permission
- * notice appear in all copies.
+ * ISC License — Copyright (c) 2026 Lucide Icons and Contributors.
  */
 object LucideIcons {
 
     private fun lucideIcon(name: String, strokeWidth: Float = 1.85f, vararg paths: String): ImageVector {
-        val builder = ImageVector.Builder(
-            name = name,
-            defaultWidth = 24.dp,
-            defaultHeight = 24.dp,
-            viewportWidth = 24f,
-            viewportHeight = 24f
-        )
+        val builder = ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f)
         val stroke = SolidColor(Color.Black)
         for (d in paths) {
             builder.addPath(
                 pathData = PathParser().parsePathString(d).toNodes(),
-                fill = null,
-                stroke = stroke,
-                strokeLineWidth = strokeWidth,
-                strokeLineCap = StrokeCap.Round,
-                strokeLineJoin = StrokeJoin.Round
+                fill = null, stroke = stroke, strokeLineWidth = strokeWidth,
+                strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round
             )
         }
         return builder.build()
@@ -101,6 +86,13 @@ object LucideIcons {
         )
     }
 
+    val BadgeCheck: ImageVector by lazy {
+        lucideIcon("BadgeCheck", 1.85f,
+            "M3.85 8.62a4 4 0 0 1 4.78-4.77 4 4 0 0 1 6.74 0 4 4 0 0 1 4.78 4.78 4 4 0 0 1 0 6.74 4 4 0 0 1-4.77 4.78 4 4 0 0 1-6.75 0 4 4 0 0 1-4.78-4.77 4 4 0 0 1 0-6.76",
+            "m16 9-5.5 5.5L8 12"
+        )
+    }
+
     val Captions: ImageVector by lazy {
         lucideIcon("Captions", 1.85f,
             "M5 5h14a2 2 0 0 1 2 2v10a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-10a2 2 0 0 1 2 -2Z",
@@ -130,6 +122,12 @@ object LucideIcons {
     val ChevronRight: ImageVector by lazy {
         lucideIcon("ChevronRight", 1.85f,
             "m9 18 6-6-6-6"
+        )
+    }
+
+    val ChevronUp: ImageVector by lazy {
+        lucideIcon("ChevronUp", 1.85f,
+            "m18 15-6-6-6 6"
         )
     }
 
@@ -217,6 +215,28 @@ object LucideIcons {
         )
     }
 
+    val FileText: ImageVector by lazy {
+        lucideIcon("FileText", 1.85f,
+            "M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z",
+            "M14 2v5a1 1 0 0 0 1 1h5",
+            "M10 9H8",
+            "M16 13H8",
+            "M16 17H8"
+        )
+    }
+
+    val Flame: ImageVector by lazy {
+        lucideIcon("Flame", 1.85f,
+            "M12 3q1 4 4 6.5t3 5.5a1 1 0 0 1-14 0 5 5 0 0 1 1-3 1 1 0 0 0 5 0c0-2-1.5-3-1.5-5q0-2 2.5-4"
+        )
+    }
+
+    val FolderOpen: ImageVector by lazy {
+        lucideIcon("FolderOpen", 1.85f,
+            "m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2"
+        )
+    }
+
     val Gauge: ImageVector by lazy {
         lucideIcon("Gauge", 1.85f,
             "m12 14 4-4",
@@ -235,6 +255,12 @@ object LucideIcons {
     val Headphones: ImageVector by lazy {
         lucideIcon("Headphones", 1.85f,
             "M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3"
+        )
+    }
+
+    val Heart: ImageVector by lazy {
+        lucideIcon("Heart", 1.85f,
+            "M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5"
         )
     }
 
@@ -268,6 +294,15 @@ object LucideIcons {
         )
     }
 
+    val ListVideo: ImageVector by lazy {
+        lucideIcon("ListVideo", 1.85f,
+            "M21 5H3",
+            "M10 12H3",
+            "M10 19H3",
+            "M15 12.003a1 1 0 0 1 1.517-.859l4.997 2.997a1 1 0 0 1 0 1.718l-4.997 2.997a1 1 0 0 1-1.517-.86z"
+        )
+    }
+
     val Lock: ImageVector by lazy {
         lucideIcon("Lock", 1.85f,
             "M5 11h14a2 2 0 0 1 2 2v7a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-7a2 2 0 0 1 2 -2Z",
@@ -282,12 +317,27 @@ object LucideIcons {
         )
     }
 
+    val Maximize: ImageVector by lazy {
+        lucideIcon("Maximize", 1.85f,
+            "M8 3H5a2 2 0 0 0-2 2v3",
+            "M21 8V5a2 2 0 0 0-2-2h-3",
+            "M3 16v3a2 2 0 0 0 2 2h3",
+            "M16 21h3a2 2 0 0 0 2-2v-3"
+        )
+    }
+
     val Maximize2: ImageVector by lazy {
         lucideIcon("Maximize2", 1.85f,
             "M15 3h6v6",
             "m21 3-7 7",
             "m3 21 7-7",
             "M9 21H3v-6"
+        )
+    }
+
+    val MessageCircle: ImageVector by lazy {
+        lucideIcon("MessageCircle", 1.85f,
+            "M2.992 16.342a2 2 0 0 1 .094 1.167l-1.065 3.29a1 1 0 0 0 1.236 1.168l3.413-.998a2 2 0 0 1 1.099.092 10 10 0 1 0-4.777-4.719"
         )
     }
 
@@ -379,6 +429,13 @@ object LucideIcons {
         )
     }
 
+    val Pin: ImageVector by lazy {
+        lucideIcon("Pin", 1.85f,
+            "M12 17v5",
+            "M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"
+        )
+    }
+
     val Play: ImageVector by lazy {
         lucideIcon("Play", 1.85f,
             "M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z"
@@ -417,6 +474,13 @@ object LucideIcons {
         )
     }
 
+    val RotateCw: ImageVector by lazy {
+        lucideIcon("RotateCw", 1.85f,
+            "M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8",
+            "M21 3v5h-5"
+        )
+    }
+
     val Save: ImageVector by lazy {
         lucideIcon("Save", 1.85f,
             "M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z",
@@ -439,6 +503,13 @@ object LucideIcons {
         )
     }
 
+    val Settings: ImageVector by lazy {
+        lucideIcon("Settings", 1.85f,
+            "M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915",
+            "M9 12a3 3 0 1 0 6 0a3 3 0 1 0 -6 0"
+        )
+    }
+
     val Share2: ImageVector by lazy {
         lucideIcon("Share2", 1.85f,
             "M15 5a3 3 0 1 0 6 0a3 3 0 1 0 -6 0",
@@ -446,6 +517,20 @@ object LucideIcons {
             "M15 19a3 3 0 1 0 6 0a3 3 0 1 0 -6 0",
             "M8.59 13.51L15.42 17.49",
             "M15.41 6.51L8.59 10.49"
+        )
+    }
+
+    val SkipBack: ImageVector by lazy {
+        lucideIcon("SkipBack", 1.85f,
+            "M17.971 4.285A2 2 0 0 1 21 6v12a2 2 0 0 1-3.029 1.715l-9.997-5.998a2 2 0 0 1-.003-3.432z",
+            "M3 20V4"
+        )
+    }
+
+    val SkipForward: ImageVector by lazy {
+        lucideIcon("SkipForward", 1.85f,
+            "M21 4v16",
+            "M6.029 4.285A2 2 0 0 0 3 6v12a2 2 0 0 0 3.029 1.715l9.997-5.998a2 2 0 0 0 .003-3.432z"
         )
     }
 
@@ -493,6 +578,13 @@ object LucideIcons {
             "M20 12h2",
             "m6.34 17.66-1.41 1.41",
             "m19.07 4.93-1.41 1.41"
+        )
+    }
+
+    val ThumbsUp: ImageVector by lazy {
+        lucideIcon("ThumbsUp", 1.85f,
+            "M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88",
+            "M7 10v12"
         )
     }
 

@@ -97,6 +97,9 @@ data class AppSettings(
     val ytRepeatVideo: Boolean = false,
     val ytAutoScrollTranscript: Boolean = true,
     val ytCompactTranscript: Boolean = true,
+    val ytTranslateMode: String = "MLKIT", // OFF, MLKIT, HYBRID, YT_TLANG
+    val ytResizeMode: String = "FIT",      // FIT, FILL, ZOOM
+    val ytVoskFallbackEnabled: Boolean = false,
 
     // TTS / Voice Interpreter
     val ttsAutoSpeakLive: Boolean = false,
