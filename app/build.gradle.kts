@@ -14,8 +14,8 @@ android {
         applicationId = "com.voxlive.captions"
         minSdk = 26
         targetSdk = 35
-        versionCode = 2
-        versionName = "1.1.0"
+        versionCode = 3
+        versionName = "1.2.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
@@ -105,6 +105,8 @@ android {
 }
 
 dependencies {
+    coreLibraryDesugaring(libs.desugar.jdk.libs.nio)
+
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.lifecycle.runtime.compose)
@@ -129,6 +131,14 @@ dependencies {
     // Free offline streaming PCM ASR (enables zero-beep Mic + Android 10+ internal app audio capture)
     implementation(libs.vosk.android)
     implementation("net.java.dev.jna:jna:5.18.1@aar")
+
+    // NewPipeExtractor (GPL-3.0) + OkHttp + Media3 ExoPlayer:
+    // Direct YouTube/SoundCloud/PeerTube stream & caption extraction — NO screen capture or mic needed!
+    implementation(libs.newpipe.extractor)
+    implementation(libs.okhttp)
+    implementation(libs.media3.exoplayer)
+    implementation(libs.media3.exoplayer.hls)
+    implementation(libs.media3.ui)
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)

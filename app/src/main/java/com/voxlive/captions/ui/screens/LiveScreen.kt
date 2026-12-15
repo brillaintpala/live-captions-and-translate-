@@ -90,6 +90,7 @@ fun LiveScreen(
     onRequestStart: (AudioSourceMode) -> Unit,
     onRequestOverlay: () -> Unit,
     onRequestYouTubeMode: (AudioSourceMode, openYouTubeApp: Boolean) -> Unit,
+    onOpenDirectYouTube: () -> Unit,
     onOpenOverlayPermission: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -230,7 +231,7 @@ fun LiveScreen(
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
-                        text = "Floating cinema subtitles over videos, Shorts & livestreams",
+                        text = "Direct NewPipe player (no screen capture) + floating subtitles",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1
@@ -676,6 +677,7 @@ fun LiveScreen(
             viewModel = viewModel,
             onOpenOverlayPermission = onOpenOverlayPermission,
             onStartYouTubeMode = onRequestYouTubeMode,
+            onOpenDirectPlayer = onOpenDirectYouTube,
             onDismiss = { showYouTubeSheet = false }
         )
     }

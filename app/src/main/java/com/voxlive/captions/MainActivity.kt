@@ -40,8 +40,10 @@ import com.voxlive.captions.ui.screens.HistoryScreen
 import com.voxlive.captions.ui.screens.LiveScreen
 import com.voxlive.captions.ui.screens.ModelsScreen
 import com.voxlive.captions.ui.screens.SettingsScreen
+import com.voxlive.captions.ui.screens.YouTubePlayerScreen
 import com.voxlive.captions.ui.state.MainViewModel
 import com.voxlive.captions.ui.theme.VoxLiveTheme
+import com.voxlive.captions.engine.youtube.SubtitleParser
 
 class MainActivity : ComponentActivity() {
 
@@ -57,6 +59,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             val settings by viewModel.settings.collectAsState()
             var selectedTab by remember { mutableStateOf(VoxTab.LIVE) }
+            var directYouTubeUrl by remember { mutableStateOf<String?>(null) }
 
             // Apply Keep Screen On dynamically from settings
             LaunchedEffect(settings.keepScreenOn) {
@@ -197,58 +200,85 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
-            LaunchedEffect(intent?.action) {
-                if (intent?.action == ACTION_QUICK_START) {
-                    intent.action = null
-                    requestStartCapture(settings.audioSource)
+            LaunchedEffect(intent?.action, intent?.getStringExtra(Intent.EXTRA_TEXT)) {
+                when (intent?.action) {
+                    ACTION_QUICK_START -> {
+                        intent.action = null
+                        requestStartCapture(settings.audioSource)
+                    }
+                    Intent.ACTION_SEND -> {
+                        val shared = intent.getStringExtra(Intent.EXTRA_TEXT).orEmpty()
+                        val url = SubtitleParser.extractUrl(shared)
+                        if (url != null) {
+                            intent.action = null
+                            directYouTubeUrl = url
+                        }
+                    }
                 }
             }
 
             VoxLiveTheme(themeStyle = settings.themeStyle) {
-                Scaffold(
-                    containerColor = MaterialTheme.colorScheme.background,
-                    bottomBar = {
-                        NavigationBar(
-                            containerColor = MaterialTheme.colorScheme.surface
-                        ) {
-                            VoxTab.entries.forEach { tab ->
-                                NavigationBarItem(
-                                    selected = selectedTab == tab,
-                                    onClick = { selectedTab = tab },
-                                    icon = { Icon(tab.icon, contentDescription = tab.label) },
-                                    label = { Text(tab.label, maxLines = 1) }
-                                )
+                val activeDirectUrl = directYouTubeUrl
+                if (activeDirectUrl != null) {
+                    Scaffold(containerColor = MaterialTheme.colorScheme.background) { innerPadding ->
+                        YouTubePlayerScreen(
+                            initialUrl = activeDirectUrl,
+                            viewModel = viewModel,
+                            onBack = { directYouTubeUrl = null },
+                            onSwitchToOverlayFallback = { mode ->
+                                directYouTubeUrl = null
+                                requestYouTubeMode(mode, openYouTubeApp = false)
+                            },
+                            modifier = Modifier.padding(innerPadding)
+                        )
+                    }
+                } else {
+                    Scaffold(
+                        containerColor = MaterialTheme.colorScheme.background,
+                        bottomBar = {
+                            NavigationBar(
+                                containerColor = MaterialTheme.colorScheme.surface
+                            ) {
+                                VoxTab.entries.forEach { tab ->
+                                    NavigationBarItem(
+                                        selected = selectedTab == tab,
+                                        onClick = { selectedTab = tab },
+                                        icon = { Icon(tab.icon, contentDescription = tab.label) },
+                                        label = { Text(tab.label, maxLines = 1) }
+                                    )
+                                }
                             }
                         }
-                    }
-                ) { innerPadding ->
-                    when (selectedTab) {
-                        VoxTab.LIVE -> LiveScreen(
-                            viewModel = viewModel,
-                            onRequestStart = ::requestStartCapture,
-                            onRequestOverlay = ::requestOverlayToggle,
-                            onRequestYouTubeMode = ::requestYouTubeMode,
-                            onOpenOverlayPermission = ::openOverlaySettings,
-                            modifier = Modifier.padding(innerPadding)
-                        )
-                        VoxTab.CONVERSE -> ConversationScreen(
-                            viewModel = viewModel,
-                            onEnsureMicPermission = ::ensureMicPermission,
-                            modifier = Modifier.padding(innerPadding)
-                        )
-                        VoxTab.HISTORY -> HistoryScreen(
-                            viewModel = viewModel,
-                            modifier = Modifier.padding(innerPadding)
-                        )
-                        VoxTab.OFFLINE -> ModelsScreen(
-                            viewModel = viewModel,
-                            modifier = Modifier.padding(innerPadding)
-                        )
-                        VoxTab.SETTINGS -> SettingsScreen(
-                            viewModel = viewModel,
-                            onOpenOverlayPermission = ::openOverlaySettings,
-                            modifier = Modifier.padding(innerPadding)
-                        )
+                    ) { innerPadding ->
+                        when (selectedTab) {
+                            VoxTab.LIVE -> LiveScreen(
+                                viewModel = viewModel,
+                                onRequestStart = ::requestStartCapture,
+                                onRequestOverlay = ::requestOverlayToggle,
+                                onRequestYouTubeMode = ::requestYouTubeMode,
+                                onOpenDirectYouTube = { directYouTubeUrl = "" },
+                                onOpenOverlayPermission = ::openOverlaySettings,
+                                modifier = Modifier.padding(innerPadding)
+                            )
+                            VoxTab.CONVERSE -> ConversationScreen(
+                                viewModel = viewModel,
+                                onEnsureMicPermission = ::ensureMicPermission,
+                                modifier = Modifier.padding(innerPadding)
+                            )
+                            VoxTab.HISTORY -> HistoryScreen(
+                                viewModel = viewModel,
+                                modifier = Modifier.padding(innerPadding)
+                            )
+                            VoxTab.OFFLINE -> ModelsScreen(
+                                viewModel = viewModel,
+                                modifier = Modifier.padding(innerPadding)
+                            )
+                            VoxTab.SETTINGS -> SettingsScreen(
+                                viewModel = viewModel,
+                                onOpenOverlayPermission = ::openOverlaySettings,
+                                modifier = Modifier.padding(innerPadding)
+                            )
+                        }
                     }
                 }
             }

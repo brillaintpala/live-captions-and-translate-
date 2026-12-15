@@ -14,6 +14,10 @@ voskAndroid = "0.3.75"
 jna = "5.18.1"
 junit = "4.13.2"
 orgJson = "20240303"
+desugarJdkLibsNio = "2.1.5"
+newPipeExtractor = "v0.26.5"
+okhttp = "4.12.0"
+media3 = "1.5.1"
 
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }

@@ -418,6 +418,28 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         notify("Translation cache cleared")
     }
 
+    suspend fun translateDirectText(
+        text: String,
+        sourceLang: String,
+        targetLang: String
+    ): String {
+        val res = app.translationCoordinator.translate(
+            text = text,
+            sourceLang = sourceLang,
+            targetLang = targetLang,
+            settings = settings.value,
+            isPartial = false
+        )
+        return res.text
+    }
+
+    fun saveSession(session: TranscriptSession) {
+        viewModelScope.launch {
+            app.sessionRepository.upsertSession(session)
+            notify("Saved \"${session.title}\" to History")
+        }
+    }
+
     fun buildLiveSessionSnapshot(): TranscriptSession? {
         val segs = runtimeState.value.segments
         if (segs.isEmpty()) return null

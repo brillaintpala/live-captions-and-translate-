@@ -9,6 +9,14 @@ No subscriptions. No API keys. Works completely offline.
 ## Key Features
 
 ### Watch YouTube with Live Translated Subtitles
+
+#### Method 1 — Direct NewPipe Tunnel (Recommended · **No Screen Capture Needed**)
+Works on **every** Android 8.0+ device even when screen capture / `MediaProjection` is blocked:
+1. Tap **Share → VoxLive** inside the YouTube app — or open the **"Watch YouTube with Live Subtitles"** banner and tap **"Open Direct YouTube Player"**.
+2. VoxLive uses open-source **[NewPipeExtractor](https://github.com/TeamNewPipe/NewPipeExtractor) (GPL-3.0)** + **AndroidX Media3 ExoPlayer** to fetch direct video/audio streams and all built-in caption tracks (manual + auto-generated, VTT/TTML/XML/SRT).
+3. A **look-ahead pre-translator** translates the active cue + next 8 cues via ML Kit offline / hybrid fallback for instant millisecond-synced bilingual subtitles, with speed toggle (`0.75x–2.0x`), audio-only mode, fullscreen landscape, seekable transcript (tap any line to jump), and `.SRT` / `.VTT` / `.TXT` / `.MD` / `.JSON` export.
+
+#### Method 2 — Floating Cinema Overlay (Over Any Video App)
 1. Tap **"Watch YouTube with Live Subtitles"** on the **Live** screen.
 2. Follow the live 3-step readiness checklist right inside the sheet:
    - Allow **Display over other apps**

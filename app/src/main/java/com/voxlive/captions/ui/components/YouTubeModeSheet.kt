@@ -63,6 +63,7 @@ fun YouTubeModeSheet(
     viewModel: MainViewModel,
     onOpenOverlayPermission: () -> Unit,
     onStartYouTubeMode: (AudioSourceMode, openYouTubeApp: Boolean) -> Unit,
+    onOpenDirectPlayer: () -> Unit,
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
@@ -146,6 +147,53 @@ fun YouTubeModeSheet(
                     )
                 }
             }
+
+            // RECOMMENDED NO-SCREEN-CAPTURE TUNNEL (NewPipeExtractor)
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                color = VoxColors.Emerald.copy(alpha = 0.14f),
+                shape = RoundedCornerShape(14.dp),
+                border = BorderStroke(1.dp, VoxColors.Emerald.copy(alpha = 0.55f))
+            ) {
+                Column(
+                    modifier = Modifier.padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        "RECOMMENDED · NO SCREEN CAPTURE NEEDED",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = VoxColors.Emerald,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        "Built-in Direct YouTube Tunnel (NewPipeExtractor) — paste a link or tap Share → VoxLive in YouTube. Works on every Android phone with synced bilingual subtitles & SRT export.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Button(
+                        onClick = {
+                            onDismiss()
+                            onOpenDirectPlayer()
+                        },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = VoxColors.Emerald,
+                            contentColor = Color.Black
+                        ),
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(Icons.Rounded.Subtitles, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Open Direct YouTube Player (Paste / Share Link)", fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+
+            Text(
+                "Or float subtitles over the YouTube app:",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
 
             // Audio source selector
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
