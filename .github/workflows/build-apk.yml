@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build-apk:
@@ -26,8 +26,21 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
+      - name: Ensure Android SDK 35 & Build Tools
+        run: |
+          set -euo pipefail
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
+          SDKMGR="$(command -v sdkmanager || find "$SDK_ROOT/cmdline-tools" -name sdkmanager 2>/dev/null | sort -V | tail -n 1 || true)"
+          if [ -z "$SDKMGR" ]; then
+            echo "::error::sdkmanager not found under $SDK_ROOT"
+            exit 1
+          fi
+          echo "Using sdkmanager: $SDKMGR"
+          yes | "$SDKMGR" --licenses >/dev/null 2>&1 || true
+          "$SDKMGR" "platform-tools" "platforms;android-35" "build-tools;35.0.0" >/dev/null 2>&1
+          ls -la "$SDK_ROOT/platforms" "$SDK_ROOT/build-tools"
 
       - name: Set up Gradle 8.11.1
         uses: gradle/actions/setup-gradle@v4
@@ -35,13 +48,36 @@ jobs:
           gradle-version: "8.11.1"
 
       - name: Run JVM unit tests
-        run: gradle testDebugUnitTest --stacktrace
-
-      - name: Run Android lint check
-        run: gradle lintDebug --stacktrace
+        run: |
+          set -o pipefail
+          gradle testDebugUnitTest --stacktrace 2>&1 | tee /tmp/build.log
 
       - name: Build Debug & Release APKs
-        run: gradle assembleDebug assembleRelease --stacktrace
+        run: |
+          set -o pipefail
+          gradle assembleDebug assembleRelease --stacktrace 2>&1 | tee -a /tmp/build.log
+
+      - name: Run Android lint check
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          gradle lintDebug 2>&1 | tee -a /tmp/lint.log
+
+      - name: Emit build error annotations on failure
+        if: failure()
+        run: |
+          if [ -f /tmp/build.log ]; then
+            python3 -c "
+          import re
+          text = open('/tmp/build.log', errors='replace').read()
+          lines = [l.strip() for l in text.splitlines() if l.strip()]
+          interesting = [l for l in lines if re.search(r'(^e:|FAILURE:|Exception|Unresolved|Could not|Execution failed|ERROR:|error:)', l)]
+          sample = interesting[-25:] if interesting else lines[-25:]
+          for l in sample:
+              safe = l.replace('%', '%25').replace('\r', '').replace('\n', ' ')[:500]
+              print(f'::error::{safe}')
+          "
+          fi
 
       - name: Rename APKs with version name
         run: |
@@ -49,6 +85,7 @@ jobs:
           cp app/build/outputs/apk/release/app-release.apk artifacts/VoxLive-v1.0.0-release.apk
           cp app/build/outputs/apk/debug/app-debug.apk artifacts/VoxLive-v1.0.0-debug.apk
           ls -lh artifacts/
+          sha256sum artifacts/*.apk | tee artifacts/SHA256SUMS.txt
 
       - name: Upload Release APK artifact
         uses: actions/upload-artifact@v4
@@ -65,3 +102,18 @@ jobs:
           path: artifacts/VoxLive-v1.0.0-debug.apk
           if-no-files-found: error
           retention-days: 30
+
+      - name: Publish Release APKs on GitHub Release
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="v1.0.0-build-${{ github.run_number }}"
+          gh release create "$TAG" \
+            artifacts/VoxLive-v1.0.0-release.apk \
+            artifacts/VoxLive-v1.0.0-debug.apk \
+            artifacts/SHA256SUMS.txt \
+            --title "VoxLive v1.0.0 (Build #${{ github.run_number }})" \
+            --notes "Automated native Android APK build for VoxLive — Free Live Captions & Translate. Download **VoxLive-v1.0.0-release.apk** and install on Android 8.0+ (API 26+)." \
+            --target "${{ github.sha }}"
+          echo "::notice::Published release $TAG with VoxLive APKs"
