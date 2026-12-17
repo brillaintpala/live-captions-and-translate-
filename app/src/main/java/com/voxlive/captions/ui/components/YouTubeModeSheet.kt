@@ -132,9 +132,9 @@ fun YouTubeModeSheet(
                     )
                 }
                 Column {
-                    Text("YouTube Live Translate", style = MaterialTheme.typography.headlineSmall)
+                    Text("Video Dub & Cut Studio", style = MaterialTheme.typography.headlineSmall)
                     Text(
-                        "${LanguageCatalog.findByCode(settings.sourceLang).name} → ${targetInfo.name} · Floating Cinema Subtitles",
+                        "${LanguageCatalog.findByCode(settings.sourceLang).name} → ${targetInfo.name} · Paste Link · AI Dub · Lecture Cut",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -153,12 +153,12 @@ fun YouTubeModeSheet(
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Text(
-                        "Direct player · no screen capture",
+                        "Paste-link studio · no feed · no screen capture",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Text(
-                        "Paste a YouTube, Shorts, or PeerTube link, or share a video to VoxLive. Drag subtitles anywhere on the video.",
+                        "Paste a YouTube, Shorts, or PeerTube link, or open a local video file. Pre-dubs save across app restarts.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurface
                     )
@@ -174,9 +174,9 @@ fun YouTubeModeSheet(
                         shape = RoundedCornerShape(8.dp),
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Icon(LucideIcons.Captions, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Icon(LucideIcons.Sparkles, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Open direct player", fontWeight = FontWeight.Medium)
+                        Text("Open Video Dub Studio", fontWeight = FontWeight.Medium)
                     }
                 }
             }

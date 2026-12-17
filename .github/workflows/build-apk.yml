@@ -47,12 +47,13 @@ jobs:
         with:
           gradle-version: "8.11.1"
 
-      - name: Fetch native AI & FFmpeg AARs (sherpa-onnx v2.0.4 + ffmpeg-kit-full 8.1.9)
+      - name: Fetch native AI & FFmpeg AARs (sherpa-onnx v1.13.8 + ffmpeg-kit-full 8.1.9)
         run: |
           set -euo pipefail
           mkdir -p app/libs
-          curl -fsSL --retry 3 -o app/libs/sherpa-onnx-2.0.4.aar \
-            "https://github.com/k2-fsa/sherpa-onnx/releases/download/v2.0.4/sherpa-onnx-2.0.4.aar"
+          rm -f app/libs/sherpa-onnx-*.aar
+          curl -fsSL --retry 3 -o app/libs/sherpa-onnx-1.13.8.aar \
+            "https://github.com/k2-fsa/sherpa-onnx/releases/download/v1.13.8/sherpa-onnx-1.13.8.aar"
           curl -fsSL --retry 3 -o app/libs/ffmpeg-kit-full-8.1.9.aar \
             "https://github.com/ffmpegkit-maintained/ffmpeg/releases/download/v8.1.9-lts-android/ffmpeg-kit-full-8.1.9-arm64-v8a-x86_64.aar"
           ls -lh app/libs/
@@ -93,24 +94,24 @@ jobs:
         run: |
           mkdir -p artifacts
           ls -lh app/build/outputs/apk/release/ app/build/outputs/apk/debug/
-          cp app/build/outputs/apk/release/app-arm64-v8a-release.apk artifacts/VoxLive-v1.5.0-arm64-v8a-release.apk
-          cp app/build/outputs/apk/debug/app-arm64-v8a-debug.apk artifacts/VoxLive-v1.5.0-arm64-v8a-debug.apk
+          cp app/build/outputs/apk/release/app-arm64-v8a-release.apk artifacts/VoxLive-v1.6.0-arm64-v8a-release.apk
+          cp app/build/outputs/apk/debug/app-arm64-v8a-debug.apk artifacts/VoxLive-v1.6.0-arm64-v8a-debug.apk
           ls -lh artifacts/
           sha256sum artifacts/*.apk | tee artifacts/SHA256SUMS.txt
 
       - name: Upload Release APK artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: VoxLive-v1.5.0-release-apks
-          path: artifacts/VoxLive-v1.5.0-arm64-v8a-release.apk
+          name: VoxLive-v1.6.0-release-apks
+          path: artifacts/VoxLive-v1.6.0-arm64-v8a-release.apk
           if-no-files-found: error
           retention-days: 30
 
       - name: Upload Debug APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: VoxLive-v1.5.0-arm64-debug-apk
-          path: artifacts/VoxLive-v1.5.0-arm64-v8a-debug.apk
+          name: VoxLive-v1.6.0-arm64-debug-apk
+          path: artifacts/VoxLive-v1.6.0-arm64-v8a-debug.apk
           if-no-files-found: error
           retention-days: 30
 
@@ -119,12 +120,12 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          TAG="v1.5.0-build-${{ github.run_number }}"
+          TAG="v1.6.0-build-${{ github.run_number }}"
           gh release create "$TAG" \
-            artifacts/VoxLive-v1.5.0-arm64-v8a-release.apk \
-            artifacts/VoxLive-v1.5.0-arm64-v8a-debug.apk \
+            artifacts/VoxLive-v1.6.0-arm64-v8a-release.apk \
+            artifacts/VoxLive-v1.6.0-arm64-v8a-debug.apk \
             artifacts/SHA256SUMS.txt \
-            --title "VoxLive v1.5.0 — NVIDIA & Neural AI Voice Dubbing, Lecture Cutter & FFmpeg Studio (Build #${{ github.run_number }})" \
-            --notes "Heavyweight arm64-v8a studio build (built for 8/12 GB RAM Android devices): **Natural AI Voice Dubbing** (Free NVIDIA MagpieTTS Multilingual v2607 REST API + downloadable offline **sherpa-onnx v2.0.4** neural voice packs: Supertonic-3, Kokoro, Kitten, Piper with live progress bars), **Smart AI Lecture Cutter** (removes greetings, homework banter, chitchat, silence & SponsorBlock segments with exact **BLUE** timeline segments & smart skip-unless-user-lands-inside rule), and **FFmpeg 8.1.9 LTS** (16 KB aligned, SDK 35) to export clean cut lecture MP4s and AI-dubbed MP4/M4A files." \
+            --title "VoxLive v1.6.0 — Paste-Link Studio, Fixed Offline AI Voices, Live NVIDIA Nemotron & Persistent Pre-Dub (Build #${{ github.run_number }})" \
+            --notes "Fixes & UI Overhaul (arm64-v8a, SDK 35, 16 KB page aligned): **NVIDIA EOL fix** (replaces retired \`meta/llama-3.3-70b-instruct\` with live \`nvidia/nemotron-3.5-lightning-30b-a3b\` + auto fallback ladder, \`/v1/models\` refresh & MagpieTTS \`/v1/audio/list_voices\` matching), **Offline Neural Voices fixed** (switches to \`sherpa-onnx v1.13.8\` restoring \`espeak-ng-data\` for Piper/Kokoro/Kitten alongside Supertonic-3, recursive file validation, 1-tap voice Test, app-scoped downloads & new AI Voices tab in Models), **Persistent Pre-Dub & Video Resume** (app-wide singleton \`AiDubController\` + per-video disk cache in \`filesDir/ai_dub_cache/\` + auto-restore video/timestamp/captions/BLUE cuts on reopen), and **Paste-Link-Only Studio UI** (removes YouTube feed/trending/comments/related clutter, pins 2×2 AI Dub / Lecture Cut / CC / FFmpeg Export grid + Dub & Cut pills on the player top bar, and fixes FFmpeg Share \`file_paths.xml\`)." \
             --target "${{ github.sha }}"
-          echo "::notice::Published release $TAG with VoxLive v1.5.0 APKs"
+          echo "::notice::Published release $TAG with VoxLive v1.6.0 APKs"

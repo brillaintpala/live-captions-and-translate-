@@ -14,8 +14,8 @@ android {
         applicationId = "com.voxlive.captions"
         minSdk = 26
         targetSdk = 35
-        versionCode = 6
-        versionName = "1.5.0"
+        versionCode = 7
+        versionName = "1.6.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
@@ -155,7 +155,7 @@ dependencies {
     implementation(libs.media3.ui)
 
     // Powerhouse Studio AI & Video Engine (downloaded into app/libs/ by CI):
-    // - sherpa-onnx v2.0.4: On-device Neural TTS (Supertonic-3, Kokoro, Kitten, Piper)
+    // - sherpa-onnx v1.13.8 (16KB page aligned, full espeak-ng dataDir + Supertonic-3): On-device Neural TTS
     // - ffmpeg-kit-full 8.1.9 LTS (16KB page aligned, SDK 35, LGPL): Trim non-lecture parts, mux AI dubs & extract audio
     implementation(fileTree(mapOf("dir" to "libs", "include" to listOf("*.aar"))))
     implementation("com.arthenica:smart-exception-java:0.2.1")

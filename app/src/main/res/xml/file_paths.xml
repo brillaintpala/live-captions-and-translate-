@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <paths>
     <cache-path name="exports" path="exports/" />
+    <cache-path name="ffmpeg_exports" path="ffmpeg_exports/" />
+    <files-path name="ai_dub_cache" path="ai_dub_cache/" />
 </paths>

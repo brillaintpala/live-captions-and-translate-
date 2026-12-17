@@ -3,12 +3,16 @@ package com.voxlive.captions.engine.ai
 import android.content.Context
 import com.voxlive.captions.engine.speech.VoskModelManager
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.BufferedInputStream
 import java.io.File
@@ -46,13 +50,16 @@ data class VoiceDownloadState(
 )
 
 /**
- * Manages downloadable offline Neural AI TTS voice packs (sherpa-onnx v2.0.4 compatible ZIPs)
- * with live progress bars, speed readout, Zip Slip protection, cancellation, and storage tracking.
+ * Manages downloadable offline Neural AI TTS voice packs (sherpa-onnx v1.13.8 compatible ZIPs)
+ * with app-scoped background downloads (closing sheets/switching tabs never cancels downloads!),
+ * live progress bars, speed readout, strict per-kind validation, Zip Slip protection & Retry.
  */
 class VoicePackManager(context: Context) {
 
     private val rootDir = File(context.noBackupFilesDir, "ai_voices").apply { mkdirs() }
     private val activeConns = ConcurrentHashMap<String, HttpURLConnection>()
+    private val jobs = ConcurrentHashMap<String, Job>()
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     private val _installedIds = MutableStateFlow<Set<String>>(emptySet())
     val installedIds: StateFlow<Set<String>> = _installedIds.asStateFlow()
@@ -65,17 +72,17 @@ class VoicePackManager(context: Context) {
     }
 
     fun refreshInstalled() {
-        val ids = rootDir.listFiles()
-            ?.filter { it.isDirectory && isValidVoiceDir(it) }
-            ?.map { it.name }
-            ?.toSet()
-            ?: emptySet()
+        val ids = catalog
+            .filter { spec -> isValidVoiceDir(File(rootDir, spec.id), spec.kind) }
+            .map { it.id }
+            .toSet()
         _installedIds.value = ids
     }
 
     fun getInstalledDir(id: String): File? {
+        val spec = findById(id) ?: return null
         val dir = File(rootDir, id)
-        return if (isValidVoiceDir(dir)) dir else null
+        return if (isValidVoiceDir(dir, spec.kind)) dir else null
     }
 
     fun getFirstInstalled(): Pair<VoicePackSpec, File>? {
@@ -90,12 +97,27 @@ class VoicePackManager(context: Context) {
         return catalog.filter { it.id in ids }.sumOf { it.sizeMb }
     }
 
+    /**
+     * Launches download in an app-wide coroutine scope so closing the bottom sheet or switching
+     * tabs never interrupts the download.
+     */
+    fun startDownload(spec: VoicePackSpec, onDone: (Result<File>) -> Unit = {}) {
+        if (jobs[spec.id]?.isActive == true) return
+        val job = scope.launch {
+            val res = downloadAndInstall(spec)
+            withContext(Dispatchers.Main) { onDone(res) }
+        }
+        jobs[spec.id] = job
+    }
+
     fun cancel(id: String) {
+        jobs.remove(id)?.cancel()
         activeConns.remove(id)?.disconnect()
         _downloads.update { it - id }
     }
 
     fun delete(id: String): Boolean {
+        cancel(id)
         val ok = File(rootDir, id).let { if (it.exists()) it.deleteRecursively() else true }
         refreshInstalled()
         return ok
@@ -121,9 +143,9 @@ class VoicePackManager(context: Context) {
             while (true) {
                 conn = (URL(currentUrl).openConnection() as HttpURLConnection).apply {
                     connectTimeout = 20_000
-                    readTimeout = 30_000
+                    readTimeout = 45_000
                     instanceFollowRedirects = true
-                    setRequestProperty("User-Agent", "VoxLive/1.5")
+                    setRequestProperty("User-Agent", "VoxLive/1.6")
                 }
                 activeConns[spec.id] = conn
                 val code = conn.responseCode
@@ -190,18 +212,19 @@ class VoicePackManager(context: Context) {
             safeUnzip(zipFile, stageDir)
             zipFile.delete()
 
-            val payloadDir = if (isValidVoiceDir(stageDir)) {
-                stageDir
-            } else {
-                stageDir.listFiles()?.firstOrNull { it.isDirectory && isValidVoiceDir(it) }
-                    ?: stageDir
-            }
+            val payloadDir = findPayloadDir(stageDir, spec.kind)
+                ?: throw IllegalStateException("Extracted ZIP is missing required model files for ${spec.name}")
 
             if (targetDir.exists()) targetDir.deleteRecursively()
             if (!payloadDir.renameTo(targetDir)) {
                 payloadDir.copyRecursively(targetDir, overwrite = true)
             }
             if (stageDir.exists()) stageDir.deleteRecursively()
+
+            if (!isValidVoiceDir(targetDir, spec.kind)) {
+                targetDir.deleteRecursively()
+                throw IllegalStateException("Pack verification failed after extraction")
+            }
 
             refreshInstalled()
             _downloads.update { it - spec.id }
@@ -223,7 +246,14 @@ class VoicePackManager(context: Context) {
             Result.failure(e)
         } finally {
             activeConns.remove(spec.id)?.disconnect()
+            jobs.remove(spec.id)
         }
+    }
+
+    private fun findPayloadDir(stageDir: File, kind: VoicePackKind): File? {
+        if (isValidVoiceDir(stageDir, kind)) return stageDir
+        val subDirs = stageDir.walkTopDown().maxDepth(2).filter { it.isDirectory && it != stageDir }
+        return subDirs.firstOrNull { isValidVoiceDir(it, kind) }
     }
 
     private fun safeUnzip(zipFile: File, destDir: File) {
@@ -249,10 +279,25 @@ class VoicePackManager(context: Context) {
         }
     }
 
-    private fun isValidVoiceDir(dir: File): Boolean {
+    private fun isValidVoiceDir(dir: File, kind: VoicePackKind): Boolean {
         if (!dir.isDirectory) return false
-        val files = dir.listFiles().orEmpty()
-        return files.any { it.name.endsWith(".onnx", ignoreCase = true) }
+        val files = dir.walkTopDown().maxDepth(3).filter { it.isFile }.toList()
+        val names = files.map { it.name.lowercase() }.toSet()
+        val hasOnnx = files.any { it.name.endsWith(".onnx", ignoreCase = true) && it.length() > 10_000L }
+        if (!hasOnnx) return false
+        val hasEspeak = dir.walkTopDown().maxDepth(3).any { it.isDirectory && it.name == "espeak-ng-data" }
+        val hasLexicon = names.any { it.startsWith("lexicon") && it.endsWith(".txt") }
+        return when (kind) {
+            VoicePackKind.SUPERTONIC ->
+                "tts.json" in names && "unicode_indexer.bin" in names && "voice.bin" in names &&
+                    files.count { it.name.endsWith(".onnx", ignoreCase = true) } >= 4
+            VoicePackKind.KOKORO ->
+                "voices.bin" in names && "tokens.txt" in names && (hasEspeak || hasLexicon)
+            VoicePackKind.KITTEN ->
+                "voices.bin" in names && "tokens.txt" in names && hasEspeak
+            VoicePackKind.PIPER ->
+                "tokens.txt" in names && (hasEspeak || hasLexicon)
+        }
     }
 
     companion object {

@@ -8,6 +8,8 @@ import com.voxlive.captions.data.model.AppSettings
 import com.voxlive.captions.data.model.RuntimeState
 import com.voxlive.captions.data.prefs.SettingsRepository
 import com.voxlive.captions.data.storage.SessionRepository
+import com.voxlive.captions.data.storage.VideoSessionStore
+import com.voxlive.captions.engine.ai.AiDubController
 import com.voxlive.captions.engine.ai.SherpaTtsEngine
 import com.voxlive.captions.engine.ai.VoicePackManager
 import com.voxlive.captions.engine.speech.VoskModelManager
@@ -42,6 +44,10 @@ class VoxLiveApp : Application() {
         private set
     lateinit var sherpaTtsEngine: SherpaTtsEngine
         private set
+    lateinit var aiDubController: AiDubController
+        private set
+    lateinit var videoSessionStore: VideoSessionStore
+        private set
 
     val runtimeState = MutableStateFlow(RuntimeState())
     private val _currentSettings = MutableStateFlow(AppSettings())
@@ -60,6 +66,8 @@ class VoxLiveApp : Application() {
         ttsSpeaker = TtsSpeaker(this)
         voicePackManager = VoicePackManager(this)
         sherpaTtsEngine = SherpaTtsEngine()
+        aiDubController = AiDubController(this, voicePackManager, sherpaTtsEngine, ttsSpeaker)
+        videoSessionStore = VideoSessionStore(this)
 
         appScope.launch {
             sessionRepository.loadAll()
@@ -72,6 +80,7 @@ class VoxLiveApp : Application() {
     }
 
     override fun onTerminate() {
+        aiDubController.release()
         mlKitTranslator.close()
         ttsSpeaker.shutdown()
         sherpaTtsEngine.release()

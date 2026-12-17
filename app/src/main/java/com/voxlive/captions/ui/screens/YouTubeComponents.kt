@@ -321,6 +321,7 @@ internal fun YtCaptionsSheetContent(
     onToggleVoskBridge: () -> Unit,
     onPickExternalSubtitle: () -> Unit,
     onOpenStyleAndPosition: () -> Unit,
+    onOpenAiDub: () -> Unit = {},
     onClose: () -> Unit
 ) {
     val targetLangName = LanguageCatalog.findByCode(settings.targetLang).name.substringBefore(" (")
@@ -474,6 +475,28 @@ internal fun YtCaptionsSheetContent(
             Icon(LucideIcons.FileText, null, tint = YtColors.TextPrimary, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(12.dp))
             Text("Load subtitle file (.SRT / .VTT)", color = YtColors.TextPrimary, fontSize = 13.5.sp, modifier = Modifier.weight(1f))
+            Icon(LucideIcons.ChevronRight, null, tint = YtColors.TextSecondary, modifier = Modifier.size(15.dp))
+        }
+
+        // AI Voice Dubbing shortcut right inside CC menu so it is always easy to find
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(onClick = onOpenAiDub)
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(LucideIcons.Sparkles, null, tint = if (settings.ytDubEnabled) YtColors.Blue else YtColors.TextPrimary, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text("AI Voice Dubbing", color = YtColors.TextPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.Medium)
+                Text(
+                    if (settings.ytDubEnabled) "Active · tap to manage voices, pre-dub & NVIDIA key"
+                    else "Offline neural voices or free NVIDIA MagpieTTS",
+                    color = YtColors.TextSecondary,
+                    fontSize = 11.5.sp
+                )
+            }
             Icon(LucideIcons.ChevronRight, null, tint = YtColors.TextSecondary, modifier = Modifier.size(15.dp))
         }
 

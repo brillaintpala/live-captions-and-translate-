@@ -36,6 +36,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -67,9 +68,39 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
 
         setContent {
+            val app = remember { applicationContext as VoxLiveApp }
+            val sessionStore = app.videoSessionStore
+            val initialActiveState = remember { sessionStore.loadActiveState() }
             val settings by viewModel.settings.collectAsState()
-            var selectedTab by remember { mutableStateOf(VoxTab.LIVE) }
-            var directYouTubeUrl by remember { mutableStateOf<String?>(null) }
+            var selectedTabName by rememberSaveable { mutableStateOf(initialActiveState.lastTab) }
+            val selectedTab = runCatching { VoxTab.valueOf(selectedTabName) }.getOrDefault(VoxTab.LIVE)
+            var directYouTubeUrl by rememberSaveable {
+                mutableStateOf(
+                    if (initialActiveState.lastScreen == "PLAYER") initialActiveState.lastVideoUrl else null
+                )
+            }
+
+            fun openStudioPlayer(url: String) {
+                directYouTubeUrl = url
+                sessionStore.saveActiveState(
+                    com.voxlive.captions.data.storage.ActiveAppState(
+                        lastScreen = "PLAYER",
+                        lastTab = selectedTabName,
+                        lastVideoUrl = url
+                    )
+                )
+            }
+
+            fun closeStudioPlayer() {
+                directYouTubeUrl = null
+                sessionStore.saveActiveState(
+                    com.voxlive.captions.data.storage.ActiveAppState(
+                        lastScreen = "MAIN",
+                        lastTab = selectedTabName,
+                        lastVideoUrl = ""
+                    )
+                )
+            }
 
             // Apply Keep Screen On dynamically from settings
             LaunchedEffect(settings.keepScreenOn) {
@@ -221,7 +252,7 @@ class MainActivity : ComponentActivity() {
                         val url = SubtitleParser.extractUrl(shared)
                         if (url != null) {
                             intent.action = null
-                            directYouTubeUrl = url
+                            openStudioPlayer(url)
                         }
                     }
                 }
@@ -234,9 +265,13 @@ class MainActivity : ComponentActivity() {
                         YouTubePlayerScreen(
                             initialUrl = activeDirectUrl,
                             viewModel = viewModel,
-                            onBack = { directYouTubeUrl = null },
+                            onBack = { closeStudioPlayer() },
+                            onOpenModelsVoices = {
+                                selectedTabName = VoxTab.OFFLINE.name
+                                closeStudioPlayer()
+                            },
                             onSwitchToOverlayFallback = { mode ->
-                                directYouTubeUrl = null
+                                closeStudioPlayer()
                                 requestYouTubeMode(mode, openYouTubeApp = false)
                             },
                             modifier = Modifier.padding(innerPadding)
@@ -266,7 +301,16 @@ class MainActivity : ComponentActivity() {
                                             modifier = Modifier
                                                 .weight(1f)
                                                 .height(54.dp)
-                                                .clickable { selectedTab = tab },
+                                                .clickable {
+                                                    selectedTabName = tab.name
+                                                    sessionStore.saveActiveState(
+                                                        com.voxlive.captions.data.storage.ActiveAppState(
+                                                            lastScreen = "MAIN",
+                                                            lastTab = tab.name,
+                                                            lastVideoUrl = ""
+                                                        )
+                                                    )
+                                                },
                                             horizontalAlignment = Alignment.CenterHorizontally,
                                             verticalArrangement = Arrangement.Center
                                         ) {
@@ -296,7 +340,7 @@ class MainActivity : ComponentActivity() {
                                 onRequestStart = ::requestStartCapture,
                                 onRequestOverlay = ::requestOverlayToggle,
                                 onRequestYouTubeMode = ::requestYouTubeMode,
-                                onOpenDirectYouTube = { directYouTubeUrl = "" },
+                                onOpenDirectYouTube = { openStudioPlayer("") },
                                 onOpenOverlayPermission = ::openOverlaySettings,
                                 modifier = Modifier.padding(innerPadding)
                             )

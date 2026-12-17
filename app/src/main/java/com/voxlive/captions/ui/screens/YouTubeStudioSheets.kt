@@ -64,11 +64,10 @@ import java.util.Locale
 import kotlin.math.roundToInt
 
 /**
- * AI Voice Dubbing & Neural Voice Pack Download Manager Sheet.
- * Supports:
- * - Free NVIDIA MagpieTTS Multilingual v2607 REST API (`build.nvidia.com` key, 12 langs, 5 studio voices)
- * - Downloadable offline Sherpa-ONNX v2.0.4 neural voice packs with live progress bars
- * - Independent master toggle, ducking slider, speed match, and batch pre-dubbing
+ * AI Voice Dubbing & Neural Voice Pack Manager Sheet (v1.6.0).
+ * - Live NVIDIA NIM (Nemotron 3.5 Lightning / Super / Ultra + MagpieTTS Multilingual w/ live /list_voices)
+ * - Offline Sherpa-ONNX v1.13.8 neural voice packs (full espeak-ng + Supertonic-3) with 1-tap Test
+ * - Persistent per-video pre-dub cache (survives closing/reopening the app!)
  */
 @Composable
 internal fun YtAiDubSheetContent(
@@ -81,6 +80,8 @@ internal fun YtAiDubSheetContent(
     onDownloadPack: (VoicePackSpec) -> Unit,
     onCancelDownload: (String) -> Unit,
     onDeletePack: (String) -> Unit,
+    onTestVoicePack: (VoicePackSpec) -> Unit,
+    onTestNvidiaVoice: () -> Unit,
     onStartBatchDub: () -> Unit,
     onCancelBatchDub: () -> Unit,
     onClearCache: () -> Unit,
@@ -90,16 +91,17 @@ internal fun YtAiDubSheetContent(
     var showKey by remember { mutableStateOf(false) }
     var testingKey by remember { mutableStateOf(false) }
     var testResult by remember { mutableStateOf<String?>(null) }
+    var loadingModels by remember { mutableStateOf(false) }
+    var liveModels by remember { mutableStateOf(NvidiaNimClient.LIVE_MODEL_FALLBACKS) }
 
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(max = 600.dp)
+            .heightIn(max = 620.dp)
             .background(YtColors.Surface)
             .verticalScroll(rememberScrollState())
             .padding(top = 14.dp, bottom = 28.dp)
     ) {
-        // Header
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
             verticalAlignment = Alignment.CenterVertically
@@ -115,14 +117,12 @@ internal fun YtAiDubSheetContent(
         HorizontalDivider(color = YtColors.Divider)
 
         Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            // Master independent toggle
             StudioToggleRow(
                 title = "Enable AI Voice Dubbing",
                 subtitle = dubState.statusLabel,
                 checked = settings.ytDubEnabled
             ) { on -> onUpdateSettings { it.copy(ytDubEnabled = on) } }
 
-            // Provider picker
             Text("Dub engine", color = YtColors.TextSecondary, fontSize = 12.sp)
             Row(
                 modifier = Modifier.horizontalScroll(rememberScrollState()),
@@ -140,7 +140,6 @@ internal fun YtAiDubSheetContent(
                 }
             }
 
-            // Original volume ducking & speed match
             StudioSliderRow(
                 label = "Original audio ducking",
                 valueText = "${(settings.ytDubOriginalVolume * 100).roundToInt()}%",
@@ -154,13 +153,17 @@ internal fun YtAiDubSheetContent(
                 checked = settings.ytDubSpeedMatch
             ) { on -> onUpdateSettings { it.copy(ytDubSpeedMatch = on) } }
 
-            // Batch pre-dubbing with real progress bar
+            // Persistent batch pre-dubbing card
             Surface(color = YtColors.Bg, shape = RoundedCornerShape(10.dp), modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text("Pre-dub entire video", color = YtColors.TextPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.Medium)
-                            Text("Cached clips: ${dubState.cachedClips} (needed for FFmpeg M4A export)", color = YtColors.TextSecondary, fontSize = 11.sp)
+                            Text(
+                                "Saved clips: ${dubState.cachedClips} (persists when you close the app)",
+                                color = YtColors.TextSecondary,
+                                fontSize = 11.sp
+                            )
                         }
                         if (dubState.isBatchRunning) {
                             StudioPill("Stop", false, onClick = onCancelBatchDub)
@@ -175,18 +178,19 @@ internal fun YtAiDubSheetContent(
                             trackColor = YtColors.Pill,
                             modifier = Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(3.dp))
                         )
-                        Text(
-                            "${dubState.batchDone} / ${dubState.batchTotal} · ${(dubState.batchProgress * 100).roundToInt()}%",
-                            color = YtColors.TextSecondary,
-                            fontSize = 11.sp
-                        )
+                        val txt = if (dubState.batchTotal > 0) {
+                            "${dubState.batchDone} / ${dubState.batchTotal} · ${(dubState.batchProgress * 100).roundToInt()}%"
+                        } else {
+                            "${dubState.cachedClips} clips ready on disk"
+                        }
+                        Text(txt, color = YtColors.TextSecondary, fontSize = 11.sp)
                     }
                     dubState.lastError?.let { err ->
                         Text(err, color = Color(0xFFFF8A8A), fontSize = 11.sp)
                     }
                     if (dubState.cachedClips > 0 && !dubState.isBatchRunning) {
                         Text(
-                            "Clear dub cache",
+                            "Clear this video's dub cache",
                             color = YtColors.TextSecondary,
                             fontSize = 11.5.sp,
                             modifier = Modifier.clickable(onClick = onClearCache)
@@ -195,14 +199,14 @@ internal fun YtAiDubSheetContent(
                 }
             }
 
-            // Free NVIDIA MagpieTTS NIM section
+            // Free NVIDIA MagpieTTS & live Nemotron NIM section
             HorizontalDivider(color = YtColors.Divider)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Icon(LucideIcons.Key, null, tint = Color(0xFF76B900), modifier = Modifier.size(16.dp))
                 Text("NVIDIA AI (Free Tier — build.nvidia.com)", color = YtColors.TextPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold)
             }
             Text(
-                "Create a free API key at build.nvidia.com/settings (no credit card, ~40 RPM). Powers MagpieTTS Multilingual v2607 (12 languages) & Llama 3.3 70B Lecture Cutter.",
+                "Uses live Nemotron 3.5 Lightning (replaces retired Llama 3.3 70B) with automatic fallback & MagpieTTS Multilingual.",
                 color = YtColors.TextSecondary,
                 fontSize = 11.5.sp,
                 lineHeight = 16.sp
@@ -237,45 +241,94 @@ internal fun YtAiDubSheetContent(
                     modifier = Modifier.size(18.dp).clickable { showKey = !showKey }
                 )
             }
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                StudioPill(if (testingKey) "Testing…" else "Test NVIDIA key", !testingKey && settings.nvidiaApiKey.isNotBlank()) {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                StudioPill(
+                    label = if (testingKey) "Testing…" else "Test key",
+                    active = !testingKey && settings.nvidiaApiKey.isNotBlank(),
+                    modifier = Modifier.weight(1f)
+                ) {
                     if (testingKey || settings.nvidiaApiKey.isBlank()) return@StudioPill
                     testingKey = true
                     testResult = null
                     scope.launch {
-                        testResult = NvidiaNimClient.testKey(settings.nvidiaApiKey, settings.nvidiaLlmModel)
-                            .getOrElse { "Error: ${it.message}" }
+                        NvidiaNimClient.testKey(settings.nvidiaApiKey, settings.nvidiaLlmModel)
+                            .onSuccess { (workingModel, msg) ->
+                                testResult = msg
+                                if (workingModel != settings.nvidiaLlmModel) {
+                                    onUpdateSettings { it.copy(nvidiaLlmModel = workingModel) }
+                                }
+                            }
+                            .onFailure { err ->
+                                testResult = "Error: ${err.message}"
+                            }
                         testingKey = false
                     }
                 }
-                testResult?.let { msg ->
-                    Text(
-                        msg,
-                        color = if (msg.startsWith("Connected")) Color(0xFF86EFAC) else Color(0xFFFF8A8A),
-                        fontSize = 11.sp,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f)
-                    )
+                StudioPill(
+                    label = if (loadingModels) "Loading…" else "Refresh models",
+                    active = !loadingModels && settings.nvidiaApiKey.isNotBlank(),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    if (loadingModels || settings.nvidiaApiKey.isBlank()) return@StudioPill
+                    loadingModels = true
+                    scope.launch {
+                        NvidiaNimClient.fetchLiveModels(settings.nvidiaApiKey)
+                            .onSuccess { list ->
+                                if (list.isNotEmpty()) {
+                                    liveModels = list
+                                    testResult = "Connected: loaded ${list.size} live models"
+                                }
+                            }
+                            .onFailure { err -> testResult = "Error: ${err.message}" }
+                        loadingModels = false
+                    }
+                }
+                StudioPill(
+                    label = "Test TTS",
+                    active = settings.nvidiaApiKey.isNotBlank()
+                ) {
+                    if (settings.nvidiaApiKey.isNotBlank()) onTestNvidiaVoice()
                 }
             }
-            Text("NVIDIA Magpie voice", color = YtColors.TextSecondary, fontSize = 12.sp)
+            testResult?.let { msg ->
+                Text(
+                    msg,
+                    color = if (msg.startsWith("Connected")) Color(0xFF86EFAC) else Color(0xFFFF8A8A),
+                    fontSize = 11.sp,
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            Text("Live NVIDIA LLM model", color = YtColors.TextSecondary, fontSize = 12.sp)
+            Row(
+                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                liveModels.take(12).forEach { id ->
+                    val short = id.substringAfter('/')
+                    StudioPill(short, settings.nvidiaLlmModel == id) {
+                        onUpdateSettings { it.copy(nvidiaLlmModel = id) }
+                    }
+                }
+            }
+            Text("NVIDIA Magpie speaker (auto-matched to target language)", color = YtColors.TextSecondary, fontSize = 12.sp)
             Row(
                 modifier = Modifier.horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 NvidiaNimClient.magpieVoices.forEach { (id, label) ->
-                    StudioPill(label, settings.nvidiaTtsVoice == id) {
+                    val curShort = settings.nvidiaTtsVoice.substringAfterLast('.')
+                    StudioPill(label, curShort.equals(id, true)) {
                         onUpdateSettings { it.copy(nvidiaTtsVoice = id) }
                     }
                 }
             }
 
-            // Offline Neural Voice Packs (Sherpa-ONNX v2.0.4) with real download progress bars
+            // Offline Neural Voice Packs (Sherpa-ONNX v1.13.8 w/ working espeak-ng + Supertonic-3)
             HorizontalDivider(color = YtColors.Divider)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Icon(LucideIcons.CloudDownload, null, tint = YtColors.Blue, modifier = Modifier.size(16.dp))
-                Text("Offline Neural AI Voices (No API key)", color = YtColors.TextPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold)
+                Text("Offline Neural Voices (No API key · v1.13.8)", color = YtColors.TextPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold)
             }
             StudioSliderRow(
                 label = "Speaker ID (multi-voice packs)",
@@ -294,7 +347,8 @@ internal fun YtAiDubSheetContent(
                     onSelect = { onUpdateSettings { it.copy(ytSelectedVoicePackId = spec.id) } },
                     onDownload = { onDownloadPack(spec) },
                     onCancel = { onCancelDownload(spec.id) },
-                    onDelete = { onDeletePack(spec.id) }
+                    onDelete = { onDeletePack(spec.id) },
+                    onTest = { onTestVoicePack(spec) }
                 )
             }
         }
@@ -310,7 +364,8 @@ private fun VoicePackRow(
     onSelect: () -> Unit,
     onDownload: () -> Unit,
     onCancel: () -> Unit,
-    onDelete: () -> Unit
+    onDelete: () -> Unit,
+    onTest: () -> Unit
 ) {
     Surface(
         color = if (selected && installed) Color(0xFF172536) else YtColors.Bg,
@@ -339,14 +394,12 @@ private fun VoicePackRow(
                     }
                     installed -> {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            if (selected) {
-                                Icon(LucideIcons.CheckCircle, "Active", tint = YtColors.Blue, modifier = Modifier.size(18.dp))
-                            }
+                            StudioPill("Test", selected, onClick = onTest)
                             Icon(LucideIcons.Trash2, "Delete", tint = YtColors.TextSecondary, modifier = Modifier.size(17.dp).clickable(onClick = onDelete))
                         }
                     }
                     else -> {
-                        StudioPill("Download", true, onClick = onDownload)
+                        StudioPill(if (!dl?.error.isNullOrBlank()) "Retry" else "Download", true, onClick = onDownload)
                     }
                 }
             }
@@ -359,7 +412,7 @@ private fun VoicePackRow(
                         modifier = Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(3.dp))
                     )
                     val info = if (dl.isExtracting) {
-                        "Extracting neural model…"
+                        "Extracting & verifying neural model…"
                     } else {
                         val gotMb = dl.bytesDownloaded / 1_048_576f
                         val totMb = (dl.totalBytes.coerceAtLeast(1L)) / 1_048_576f
@@ -376,9 +429,6 @@ private fun VoicePackRow(
 
 /**
  * Smart AI Lecture Cutter + FFmpeg 8.1.9 LTS Export Studio Sheet.
- * - Independent toggles: Auto-skip non-lecture BLUE parts, Show BLUE on timeline, SponsorBlock
- * - Exact BLUE rule explained & interactive timestamp jump list (click any blue segment to watch uninterrupted!)
- * - FFmpeg clean lecture MP4 cut, AI-dubbed M4A mux, and 16 kHz WAV extraction with live progress bar!
  */
 @Composable
 internal fun YtLectureCutSheetContent(
@@ -416,7 +466,6 @@ internal fun YtLectureCutSheetContent(
             .verticalScroll(rememberScrollState())
             .padding(top = 14.dp, bottom = 28.dp)
     ) {
-        // Header
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
             verticalAlignment = Alignment.CenterVertically
@@ -432,7 +481,6 @@ internal fun YtLectureCutSheetContent(
         HorizontalDivider(color = YtColors.Divider)
 
         Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            // Independent toggles
             StudioToggleRow(
                 title = "Auto-skip non-lecture (BLUE) parts",
                 subtitle = "When you seek back/land inside blue, you finish it before skipping resumes",
@@ -462,7 +510,6 @@ internal fun YtLectureCutSheetContent(
                 range = 0.2f..0.9f
             ) { v -> onUpdateSettings { it.copy(ytCutSensitivity = v) } }
 
-            // NVIDIA model slug (editable for any free build.nvidia.com model)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -483,7 +530,6 @@ internal fun YtLectureCutSheetContent(
                 )
             }
 
-            // Analyze triggers
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 StudioPill(
                     label = if (analyzing) "Scanning…" else "On-Device + SponsorBlock",
@@ -506,7 +552,6 @@ internal fun YtLectureCutSheetContent(
                 }
             }
 
-            // Savings summary card
             if (segments.isNotEmpty()) {
                 Surface(color = Color(0xFF132234), shape = RoundedCornerShape(10.dp), modifier = Modifier.fillMaxWidth()) {
                     Row(modifier = Modifier.padding(11.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -529,7 +574,6 @@ internal fun YtLectureCutSheetContent(
                     }
                 }
 
-                // Timestamped segments list
                 segments.forEach { seg ->
                     Surface(
                         color = if (seg.isCut) Color(0xFF162436) else YtColors.Bg,
@@ -568,7 +612,6 @@ internal fun YtLectureCutSheetContent(
                 }
             }
 
-            // FFmpeg 8.1.9 LTS Export Studio
             HorizontalDivider(color = YtColors.Divider)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Icon(LucideIcons.Clapperboard, null, tint = YtColors.TextPrimary, modifier = Modifier.size(16.dp))

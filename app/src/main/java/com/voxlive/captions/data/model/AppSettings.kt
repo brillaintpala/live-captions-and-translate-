@@ -103,7 +103,7 @@ data class AppSettings(
 
     // AI Voice Dubbing (NVIDIA MagpieTTS free API + downloadable offline Sherpa-ONNX neural voices)
     val nvidiaApiKey: String = "",
-    val nvidiaLlmModel: String = "meta/llama-3.3-70b-instruct",
+    val nvidiaLlmModel: String = "nvidia/nemotron-3.5-lightning-30b-a3b",
     val nvidiaTtsVoice: String = "Magpie-Multilingual.EN-US.Aria",
     val ytDubEnabled: Boolean = false,
     val ytDubProvider: String = "AUTO",    // AUTO, NVIDIA, SHERPA, SYSTEM

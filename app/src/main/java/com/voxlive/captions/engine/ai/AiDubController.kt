@@ -22,6 +22,7 @@ import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 
 data class DubUiState(
+    val activeVideoKey: String = "",
     val statusLabel: String = "Idle",
     val activeProvider: String = "",
     val isSpeaking: Boolean = false,
@@ -34,11 +35,12 @@ data class DubUiState(
 )
 
 /**
- * Coordinates real-time & batch AI voice dubbing synced to video playback.
- * Priority when provider == "AUTO":
- *   1) NVIDIA MagpieTTS Multilingual v2607 (if free `nvapi-...` key is set)
- *   2) Downloaded Sherpa-ONNX offline neural voice pack (Supertonic-3 / Kokoro / Kitten / Piper)
- *   3) Android OS TTS fallback
+ * App-wide singleton coordinating real-time & batch AI voice dubbing synced to video playback.
+ * Key v1.6.0 fixes:
+ * - Lives in `VoxLiveApp` (NEVER destroyed when leaving/rotating/minimizing the video screen!)
+ * - Stores WAV clips persistently per video in `filesDir/ai_dub_cache/<videoKey>/` so closing
+ *   and reopening the app **preserves 100% of pre-dubbed audio without refreshing!**
+ * - Supports 1-tap `previewVoice()` testing for both offline Sherpa-ONNX packs & NVIDIA MagpieTTS.
  */
 class AiDubController(
     context: Context,
@@ -46,21 +48,73 @@ class AiDubController(
     private val sherpaEngine: SherpaTtsEngine,
     private val osTts: TtsSpeaker
 ) {
-    private val cacheDir = File(context.cacheDir, "ai_dub_clips").apply { mkdirs() }
+    private val rootCacheDir = File(context.filesDir, "ai_dub_cache").apply { mkdirs() }
+    private val previewFile = File(context.cacheDir, "ai_voice_preview.wav")
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private val clipFiles = ConcurrentHashMap<String, File>()
+
+    // videoKey -> (clipKey -> WAV File)
+    private val perVideoClips = ConcurrentHashMap<String, ConcurrentHashMap<String, File>>()
     private val inflight = ConcurrentHashMap.newKeySet<String>()
 
+    @Volatile
+    private var activeVideoKey: String = "default"
     private var player: MediaPlayer? = null
+    private var previewPlayer: MediaPlayer? = null
     private var batchJob: Job? = null
+    private var batchVideoKey: String? = null
     private var lastSpokenKey: String? = null
 
     private val _state = MutableStateFlow(DubUiState())
     val state: StateFlow<DubUiState> = _state.asStateFlow()
 
-    fun getCachedClip(key: String): File? = clipFiles[key]?.takeIf { it.exists() && it.length() > 100L }
+    /**
+     * Binds controller to a video key and IMMEDIATELY restores all previously pre-dubbed WAV clips
+     * saved on disk — so closing and reopening the app restores pre-dub progress instantaneously.
+     */
+    fun bindVideo(videoKey: String) {
+        val safe = videoKey.ifBlank { "default" }
+        activeVideoKey = safe
+        lastSpokenKey = null
+        val map = getOrLoadMap(safe)
+        val count = map.size
+        val runningHere = batchJob?.isActive == true && batchVideoKey == safe
+        _state.update {
+            it.copy(
+                activeVideoKey = safe,
+                cachedClips = count,
+                statusLabel = when {
+                    runningHere -> it.statusLabel
+                    count > 0 -> "Saved ($count clips ready)"
+                    else -> "Idle"
+                },
+                batchProgress = if (runningHere) it.batchProgress else if (count > 0) 1f else 0f
+            )
+        }
+    }
 
-    fun getAllCachedClips(): Map<String, File> = clipFiles.filterValues { it.exists() && it.length() > 100L }
+    fun cachedCountForVideo(videoKey: String): Int {
+        val dir = File(rootCacheDir, videoKey)
+        if (!dir.isDirectory) return 0
+        return dir.listFiles()?.count { it.extension.equals("wav", true) && it.length() > 100L } ?: 0
+    }
+
+    fun totalCacheSizeMb(): Float {
+        var bytes = 0L
+        rootCacheDir.walkTopDown().filter { it.isFile }.forEach { bytes += it.length() }
+        return bytes / 1_048_576f
+    }
+
+    fun getCachedClip(key: String, videoKey: String = activeVideoKey): File? {
+        val map = getOrLoadMap(videoKey)
+        val inMem = map[key]?.takeIf { it.exists() && it.length() > 100L }
+        if (inMem != null) return inMem
+        val disk = File(videoDir(videoKey), "$key.wav")
+        if (disk.exists() && disk.length() > 100L) {
+            map[key] = disk
+            return disk
+        }
+        return null
+    }
 
     fun resolveProvider(settings: AppSettings): String = when (settings.ytDubProvider) {
         "NVIDIA" -> if (settings.nvidiaApiKey.isNotBlank()) "NVIDIA" else fallbackLocal(settings)
@@ -85,9 +139,6 @@ class AiDubController(
         return "${cueIndex}_$hash"
     }
 
-    /**
-     * Ensures audio is synthesized ahead of time for the active cue + next 3 cues so playback feels instant.
-     */
     fun prefetchLookAhead(
         cues: List<SubtitleCue>,
         startIdx: Int,
@@ -99,6 +150,8 @@ class AiDubController(
         val provider = resolveProvider(settings)
         if (provider == "SYSTEM") return
 
+        val vKey = activeVideoKey
+        val map = getOrLoadMap(vKey)
         val from = startIdx.coerceAtLeast(0)
         val to = (from + 4).coerceAtMost(cues.size)
         for (i in from until to) {
@@ -107,18 +160,15 @@ class AiDubController(
             if (txt.isEmpty()) continue
             val voiceId = if (provider == "NVIDIA") settings.nvidiaTtsVoice else "${settings.ytSelectedVoicePackId}:${settings.ytSelectedSpeakerId}"
             val key = clipKey(cue.index, txt, targetLang, provider, voiceId)
-            if (clipFiles[key]?.exists() == true || !inflight.add(key)) continue
+            val lockKey = "$vKey/$key"
+            if (map[key]?.exists() == true || !inflight.add(lockKey)) continue
             scope.launch {
-                synthesizeClip(key, txt, targetLang, settings, provider)
-                inflight.remove(key)
+                synthesizeClip(vKey, key, txt, targetLang, settings, provider)
+                inflight.remove(lockKey)
             }
         }
     }
 
-    /**
-     * Plays the dub clip for `cue` if not already spoken; returns true while AI audio is actively speaking
-     * so the player can duck original video audio smoothly.
-     */
     fun onCueTick(
         cue: SubtitleCue?,
         spokenText: String,
@@ -138,6 +188,7 @@ class AiDubController(
         val txt = spokenText.trim()
         if (txt.isEmpty()) return
 
+        val vKey = activeVideoKey
         val provider = resolveProvider(settings)
         val voiceId = if (provider == "NVIDIA") settings.nvidiaTtsVoice else "${settings.ytSelectedVoicePackId}:${settings.ytSelectedSpeakerId}"
         val key = clipKey(cue.index, txt, targetLang, provider, voiceId)
@@ -151,14 +202,14 @@ class AiDubController(
             return
         }
 
-        val readyFile = clipFiles[key]?.takeIf { it.exists() && it.length() > 100L }
+        val readyFile = getCachedClip(key, vKey)
         if (readyFile != null) {
             playWav(readyFile, provider, cue.endMs - cue.startMs, settings, videoSpeed, onDuckChanged)
         } else {
             _state.update { it.copy(activeProvider = provider, statusLabel = "Synthesizing ($provider)…") }
             scope.launch {
-                val generated = synthesizeClip(key, txt, targetLang, settings, provider)
-                if (generated != null && lastSpokenKey == key) {
+                val generated = synthesizeClip(vKey, key, txt, targetLang, settings, provider)
+                if (generated != null && lastSpokenKey == key && activeVideoKey == vKey) {
                     withContext(Dispatchers.Main) {
                         playWav(generated, provider, cue.endMs - cue.startMs, settings, videoSpeed, onDuckChanged)
                     }
@@ -168,25 +219,32 @@ class AiDubController(
     }
 
     /**
-     * Batch pre-generates AI dub clips for the entire video transcript with a real progress bar!
+     * App-scoped batch pre-dubbing — keeps running even if you close the sheet or switch tabs,
+     * and persists every clip immediately to `filesDir/ai_dub_cache/<videoKey>/`.
      */
     fun startBatchDub(
+        videoKey: String,
         cues: List<SubtitleCue>,
         textForCue: (SubtitleCue) -> String,
         targetLang: String,
         settings: AppSettings
     ) {
-        cancelBatchDub()
         if (cues.isEmpty()) return
         val provider = resolveProvider(settings)
         if (provider == "SYSTEM") {
             _state.update { it.copy(lastError = "Add a free NVIDIA API key or download an offline neural voice pack first.") }
             return
         }
+        cancelBatchDub()
+        activeVideoKey = videoKey
+        batchVideoKey = videoKey
+        val map = getOrLoadMap(videoKey)
         val voiceId = if (provider == "NVIDIA") settings.nvidiaTtsVoice else "${settings.ytSelectedVoicePackId}:${settings.ytSelectedSpeakerId}"
+
         batchJob = scope.launch {
             _state.update {
                 it.copy(
+                    activeVideoKey = videoKey,
                     isBatchRunning = true,
                     batchProgress = 0f,
                     batchDone = 0,
@@ -200,8 +258,8 @@ class AiDubController(
                 val txt = textForCue(cue).trim()
                 if (txt.isNotEmpty()) {
                     val key = clipKey(cue.index, txt, targetLang, provider, voiceId)
-                    if (clipFiles[key]?.exists() != true) {
-                        synthesizeClip(key, txt, targetLang, settings, provider)
+                    if (getCachedClip(key, videoKey) == null) {
+                        synthesizeClip(videoKey, key, txt, targetLang, settings, provider)
                     }
                 }
                 val done = idx + 1
@@ -209,8 +267,8 @@ class AiDubController(
                     it.copy(
                         batchDone = done,
                         batchProgress = done.toFloat() / cues.size.coerceAtLeast(1),
-                        cachedClips = clipFiles.size,
-                        statusLabel = "Dubbed $done / ${cues.size} ($provider)"
+                        cachedClips = map.size,
+                        statusLabel = "Pre-dubbed $done / ${cues.size} ($provider)"
                     )
                 }
             }
@@ -218,9 +276,76 @@ class AiDubController(
                 it.copy(
                     isBatchRunning = false,
                     batchProgress = 1f,
-                    cachedClips = clipFiles.size,
-                    statusLabel = "Ready (${clipFiles.size} clips cached)"
+                    cachedClips = map.size,
+                    statusLabel = "Saved (${map.size} clips ready)"
                 )
+            }
+        }
+    }
+
+    /**
+     * One-tap voice test right inside Models / AI Dub sheets to verify offline packs or NVIDIA MagpieTTS immediately.
+     */
+    fun previewVoice(
+        packSpec: VoicePackSpec?,
+        nvidiaApiKey: String?,
+        nvidiaVoice: String,
+        targetLang: String,
+        speakerId: Int,
+        onResult: (Result<String>) -> Unit
+    ) {
+        scope.launch {
+            val sample = "Hello! This is a quick voice preview for live lecture dubbing."
+            val res = if (packSpec != null) {
+                val dir = voicePackManager.getInstalledDir(packSpec.id)
+                if (dir == null) {
+                    Result.failure(IllegalStateException("Voice pack not installed properly"))
+                } else {
+                    sherpaEngine.synthesizeToWav(
+                        spec = packSpec,
+                        modelDir = dir,
+                        text = sample,
+                        langCode = targetLang,
+                        speakerId = speakerId,
+                        speed = 1.0f,
+                        outFile = previewFile
+                    ).map { "Playing ${packSpec.name} (#$speakerId)" }
+                }
+            } else {
+                NvidiaNimClient.synthesizeMagpieTts(
+                    apiKey = nvidiaApiKey.orEmpty(),
+                    text = sample,
+                    languageCode = targetLang,
+                    voice = nvidiaVoice,
+                    outWavFile = previewFile
+                ).map { "Playing NVIDIA Magpie ($nvidiaVoice)" }
+            }
+            withContext(Dispatchers.Main) {
+                res.onSuccess { msg ->
+                    playPreviewWav(previewFile)
+                    onResult(Result.success(msg))
+                }.onFailure { err ->
+                    _state.update { it.copy(lastError = err.message) }
+                    onResult(Result.failure(err))
+                }
+            }
+        }
+    }
+
+    private fun playPreviewWav(file: File) {
+        runCatching { previewPlayer?.stop(); previewPlayer?.release() }
+        runCatching {
+            previewPlayer = MediaPlayer().apply {
+                setAudioAttributes(
+                    AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_MEDIA)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                        .build()
+                )
+                setDataSource(file.absolutePath)
+                prepare()
+                setOnCompletionListener { runCatching { release() }; previewPlayer = null }
+                start()
             }
         }
     }
@@ -228,19 +353,22 @@ class AiDubController(
     fun cancelBatchDub() {
         batchJob?.cancel()
         batchJob = null
-        _state.update { it.copy(isBatchRunning = false, statusLabel = "Idle") }
+        batchVideoKey = null
+        _state.update { it.copy(isBatchRunning = false) }
     }
 
     fun resetCueCursor() {
         lastSpokenKey = null
     }
 
-    fun clearCache() {
-        cancelBatchDub()
+    fun clearVideoCache(videoKey: String = activeVideoKey) {
+        if (batchVideoKey == videoKey) cancelBatchDub()
         stopPlayback()
-        clipFiles.clear()
-        runCatching { cacheDir.listFiles()?.forEach { it.delete() } }
-        _state.update { DubUiState() }
+        perVideoClips.remove(videoKey)
+        runCatching { videoDir(videoKey).deleteRecursively() }
+        if (videoKey == activeVideoKey) {
+            _state.update { DubUiState(activeVideoKey = videoKey, statusLabel = "Cache cleared") }
+        }
     }
 
     fun stopPlayback() {
@@ -249,23 +377,42 @@ class AiDubController(
             player?.release()
         }
         player = null
-        _state.update { it.copy(isSpeaking = false, statusLabel = if (it.isBatchRunning) it.statusLabel else "Idle") }
+        _state.update { it.copy(isSpeaking = false, statusLabel = if (it.isBatchRunning) it.statusLabel else if (it.cachedClips > 0) "Saved (${it.cachedClips} clips ready)" else "Idle") }
     }
 
     fun release() {
         cancelBatchDub()
         stopPlayback()
+        runCatching { previewPlayer?.stop(); previewPlayer?.release() }
+        previewPlayer = null
         scope.cancel()
     }
 
+    private fun videoDir(videoKey: String): File = File(rootCacheDir, videoKey).apply { mkdirs() }
+
+    private fun getOrLoadMap(videoKey: String): ConcurrentHashMap<String, File> =
+        perVideoClips.computeIfAbsent(videoKey) { k ->
+            val m = ConcurrentHashMap<String, File>()
+            val dir = File(rootCacheDir, k)
+            if (dir.isDirectory) {
+                dir.listFiles()?.forEach { f ->
+                    if (f.extension.equals("wav", true) && f.length() > 100L) {
+                        m[f.nameWithoutExtension] = f
+                    }
+                }
+            }
+            m
+        }
+
     private suspend fun synthesizeClip(
+        videoKey: String,
         key: String,
         text: String,
         targetLang: String,
         settings: AppSettings,
         provider: String
     ): File? {
-        val out = File(cacheDir, "$key.wav")
+        val out = File(videoDir(videoKey), "$key.wav")
         val res = if (provider == "NVIDIA") {
             NvidiaNimClient.synthesizeMagpieTts(
                 apiKey = settings.nvidiaApiKey,
@@ -279,7 +426,7 @@ class AiDubController(
             val spec = if (packDir != null) VoicePackManager.findById(settings.ytSelectedVoicePackId) else null
             val resolved = if (spec != null && packDir != null) spec to packDir else voicePackManager.getFirstInstalled()
             if (resolved == null) {
-                Result.failure(IllegalStateException("No offline voice pack downloaded"))
+                Result.failure(IllegalStateException("No valid offline voice pack installed"))
             } else {
                 sherpaEngine.synthesizeToWav(
                     spec = resolved.first,
@@ -293,10 +440,15 @@ class AiDubController(
             }
         }
         return res.onSuccess { file ->
-            clipFiles[key] = file
-            _state.update { it.copy(cachedClips = clipFiles.size, activeProvider = provider, lastError = null) }
+            val map = getOrLoadMap(videoKey)
+            map[key] = file
+            if (activeVideoKey == videoKey) {
+                _state.update { it.copy(cachedClips = map.size, activeProvider = provider, lastError = null) }
+            }
         }.onFailure { err ->
-            _state.update { it.copy(lastError = err.message ?: "Synthesis error") }
+            if (activeVideoKey == videoKey) {
+                _state.update { it.copy(lastError = err.message ?: "Synthesis error") }
+            }
         }.getOrNull()
     }
 

@@ -181,7 +181,7 @@ class SettingsRepository(private val context: Context) {
             p[Keys.YT_VOSK_FALLBACK] = next.ytVoskFallbackEnabled
 
             p[Keys.NVIDIA_API_KEY] = next.nvidiaApiKey.trim()
-            p[Keys.NVIDIA_LLM_MODEL] = next.nvidiaLlmModel.trim().ifBlank { "meta/llama-3.3-70b-instruct" }
+            p[Keys.NVIDIA_LLM_MODEL] = com.voxlive.captions.engine.ai.NvidiaNimClient.sanitizeModelId(next.nvidiaLlmModel)
             p[Keys.NVIDIA_TTS_VOICE] = next.nvidiaTtsVoice
             p[Keys.YT_DUB_ENABLED] = next.ytDubEnabled
             p[Keys.YT_DUB_PROVIDER] = next.ytDubProvider
@@ -272,7 +272,7 @@ class SettingsRepository(private val context: Context) {
             ytVoskFallbackEnabled = p[Keys.YT_VOSK_FALLBACK] ?: d.ytVoskFallbackEnabled,
 
             nvidiaApiKey = p[Keys.NVIDIA_API_KEY] ?: d.nvidiaApiKey,
-            nvidiaLlmModel = p[Keys.NVIDIA_LLM_MODEL] ?: d.nvidiaLlmModel,
+            nvidiaLlmModel = com.voxlive.captions.engine.ai.NvidiaNimClient.sanitizeModelId(p[Keys.NVIDIA_LLM_MODEL] ?: d.nvidiaLlmModel),
             nvidiaTtsVoice = p[Keys.NVIDIA_TTS_VOICE] ?: d.nvidiaTtsVoice,
             ytDubEnabled = p[Keys.YT_DUB_ENABLED] ?: d.ytDubEnabled,
             ytDubProvider = p[Keys.YT_DUB_PROVIDER] ?: d.ytDubProvider,

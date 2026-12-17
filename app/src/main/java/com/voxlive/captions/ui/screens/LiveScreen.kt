@@ -213,12 +213,12 @@ fun LiveScreen(
                 }
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "YouTube & Video Player",
+                        text = "Video Dub & Cut Studio",
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
-                        text = "Direct player or floating subtitles",
+                        text = "Paste link · AI voice dub · Lecture cut · Export",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1
