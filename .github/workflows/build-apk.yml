@@ -81,7 +81,7 @@ jobs:
           import re
           text = open('/tmp/build.log', errors='replace').read()
           lines = [l.strip() for l in text.splitlines() if l.strip()]
-          interesting = [l for l in lines if re.search(r'(^e:|FAILURE:|Exception|Unresolved|Could not|Execution failed|ERROR:|error:)', l)]
+          interesting = [l for l in lines if re.search(r'(^e:|FAILURE:|FAILED|AssertionError|Exception|Unresolved|Could not|Execution failed|ERROR:|error:)', l)]
           sample = interesting[-25:] if interesting else lines[-25:]
           for l in sample:
               safe = l.replace('%', '%25').replace('\r', '').replace('\n', ' ')[:500]

@@ -293,7 +293,8 @@ object LectureCutterEngine {
         for (i in 1 until sorted.size) {
             val next = sorted[i]
             if (next.startMs <= cur.endMs + mergeGapMs) {
-                val preferNext = sourcePriority(next.source) > sourcePriority(cur.source)
+                val preferNext = sourcePriority(next.source) > sourcePriority(cur.source) ||
+                    (sourcePriority(next.source) == sourcePriority(cur.source) && cur.category == "silence" && next.category != "silence")
                 cur = cur.copy(
                     endMs = maxOf(cur.endMs, next.endMs),
                     category = if (preferNext) next.category else cur.category,
