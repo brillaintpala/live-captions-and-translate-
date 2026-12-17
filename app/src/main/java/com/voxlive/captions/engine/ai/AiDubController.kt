@@ -147,7 +147,7 @@ class AiDubController(
         if (provider == "SYSTEM") {
             _state.update { it.copy(activeProvider = "OS TTS", statusLabel = "Speaking (OS TTS)", isSpeaking = true) }
             onDuckChanged(true)
-            osTts.speak(txt, targetLang, rate = videoSpeed.coerceIn(0.8f, 1.5f), pitch = 1.0f)
+            osTts.speak(txt, targetLang, speechRate = videoSpeed.coerceIn(0.8f, 1.5f), pitch = 1.0f)
             return
         }
 
@@ -341,9 +341,9 @@ class AiDubController(
             player = mp
             _state.update { it.copy(isSpeaking = true, activeProvider = provider, statusLabel = "Speaking ($provider)") }
             onDuckChanged(true)
-        }.onFailure {
+        }.onFailure { err ->
             onDuckChanged(false)
-            _state.update { it.copy(lastError = "Audio play failed: ${it.message}") }
+            _state.update { it.copy(lastError = "Audio play failed: ${err.message}") }
         }
     }
 }

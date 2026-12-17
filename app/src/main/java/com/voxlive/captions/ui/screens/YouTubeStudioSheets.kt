@@ -163,9 +163,9 @@ internal fun YtAiDubSheetContent(
                             Text("Cached clips: ${dubState.cachedClips} (needed for FFmpeg M4A export)", color = YtColors.TextSecondary, fontSize = 11.sp)
                         }
                         if (dubState.isBatchRunning) {
-                            StudioPill("Stop", false, onCancelBatchDub)
+                            StudioPill("Stop", false, onClick = onCancelBatchDub)
                         } else {
-                            StudioPill("Pre-dub", hasCues, onStartBatchDub)
+                            StudioPill("Pre-dub", hasCues, onClick = onStartBatchDub)
                         }
                     }
                     if (dubState.isBatchRunning || dubState.batchProgress > 0f) {
@@ -335,7 +335,7 @@ private fun VoicePackRow(
                 Spacer(Modifier.width(8.dp))
                 when {
                     dl?.isDownloading == true || dl?.isExtracting == true -> {
-                        StudioPill("Cancel", false, onCancel)
+                        StudioPill("Cancel", false, onClick = onCancel)
                     }
                     installed -> {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -346,7 +346,7 @@ private fun VoicePackRow(
                         }
                     }
                     else -> {
-                        StudioPill("Download", true, onDownload)
+                        StudioPill("Download", true, onClick = onDownload)
                     }
                 }
             }
@@ -581,10 +581,10 @@ internal fun YtLectureCutSheetContent(
             )
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    StudioPill("Cut Lecture MP4", !ffmpegState.isRunning && activeCuts.isNotEmpty(), onExportCleanMp4, Modifier.weight(1f))
-                    StudioPill("AI Dub M4A", !ffmpegState.isRunning && hasDubClips, onExportDubM4a, Modifier.weight(1f))
+                    StudioPill("Cut Lecture MP4", !ffmpegState.isRunning && activeCuts.isNotEmpty(), Modifier.weight(1f), onExportCleanMp4)
+                    StudioPill("AI Dub M4A", !ffmpegState.isRunning && hasDubClips, Modifier.weight(1f), onExportDubM4a)
                 }
-                StudioPill("Extract 16 kHz WAV", !ffmpegState.isRunning, onExtractWav, Modifier.fillMaxWidth())
+                StudioPill("Extract 16 kHz WAV", !ffmpegState.isRunning, Modifier.fillMaxWidth(), onExtractWav)
             }
 
             if (ffmpegState.isRunning || ffmpegState.outputFile != null || ffmpegState.error != null) {
@@ -677,7 +677,7 @@ private fun StudioSliderRow(label: String, valueText: String, value: Float, rang
 }
 
 @Composable
-private fun StudioPill(label: String, active: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun StudioPill(label: String, active: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
     Box(
         modifier = modifier
             .height(32.dp)
