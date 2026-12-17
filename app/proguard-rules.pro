@@ -47,3 +47,12 @@
 -keep class androidx.media3.exoplayer.** { *; }
 -keep class androidx.media3.ui.** { *; }
 -dontwarn androidx.media3.**
+
+# Keep Sherpa-ONNX neural TTS JNI bridge
+-keep class com.k2fsa.sherpa.onnx.** { *; }
+-dontwarn com.k2fsa.sherpa.onnx.**
+
+# Keep FFmpegKit 8.1 LTS + smart-exception
+-keep class com.arthenica.ffmpegkit.** { *; }
+-keep class com.arthenica.smartexception.** { *; }
+-dontwarn com.arthenica.**

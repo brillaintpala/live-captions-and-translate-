@@ -14,6 +14,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -73,6 +74,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
@@ -102,10 +104,17 @@ import androidx.media3.exoplayer.audio.DefaultAudioSink
 import androidx.media3.exoplayer.audio.TeeAudioProcessor
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
+import com.voxlive.captions.VoxLiveApp
 import com.voxlive.captions.data.model.AudioSourceMode
 import com.voxlive.captions.data.model.CaptionSegment
 import com.voxlive.captions.data.model.LanguageCatalog
 import com.voxlive.captions.data.model.TranscriptSession
+import com.voxlive.captions.engine.ai.AiDubController
+import com.voxlive.captions.engine.ai.BlueSkipStateMachine
+import com.voxlive.captions.engine.ai.CutSegment
+import com.voxlive.captions.engine.ai.LectureCutterEngine
+import com.voxlive.captions.engine.ai.NvidiaNimClient
+import com.voxlive.captions.engine.ffmpeg.FFmpegStudioEngine
 import com.voxlive.captions.engine.text.ExportFormat
 import com.voxlive.captions.engine.youtube.CommentsBatch
 import com.voxlive.captions.engine.youtube.ExoPlayerVoskBridge
@@ -211,6 +220,33 @@ fun YouTubePlayerScreen(
     var showTranscriptSheet by remember { mutableStateOf(false) }
     var showTargetPicker by remember { mutableStateOf(false) }
     var showExportSheet by remember { mutableStateOf(false) }
+    var showAiDubSheet by remember { mutableStateOf(false) }
+    var showLectureCutSheet by remember { mutableStateOf(false) }
+
+    // Studio AI Dubbing + Voice Pack Manager + Lecture Cutter + FFmpeg 8.1 Engine
+    val app = remember { context.applicationContext as VoxLiveApp }
+    val voicePackManager = app.voicePackManager
+    val installedVoicePacks by voicePackManager.installedIds.collectAsState()
+    val voiceDownloads by voicePackManager.downloads.collectAsState()
+    val dubController = remember {
+        AiDubController(context, voicePackManager, app.sherpaTtsEngine, app.ttsSpeaker)
+    }
+    val dubState by dubController.state.collectAsState()
+    val ffmpegEngine = remember { FFmpegStudioEngine(context) }
+    val ffmpegState by ffmpegEngine.state.collectAsState()
+    val skipMachine = remember { BlueSkipStateMachine() }
+    var cutSegments by remember { mutableStateOf<List<CutSegment>>(emptyList()) }
+    var analyzingCuts by remember { mutableStateOf(false) }
+    var analyzeStatus by remember { mutableStateOf("") }
+    var skippedBanner by remember { mutableStateOf<CutSegment?>(null) }
+
+    // Clear "Skipped: ..." toast banner after 3.8s
+    LaunchedEffect(skippedBanner) {
+        if (skippedBanner != null) {
+            delay(3800L)
+            skippedBanner = null
+        }
+    }
 
     // ExoPlayer + TeeAudioProcessor -> Vosk PCM live bridge (zero MediaProjection / zero mic!)
     val voskBridge = remember { ExoPlayerVoskBridge() }
@@ -330,7 +366,19 @@ fun YouTubePlayerScreen(
                     }
 
                     if (!isRetry) {
+                        cutSegments = emptyList()
+                        analyzeStatus = ""
+                        skipMachine.reset()
+                        dubController.resetCueCursor()
                         loadComments(extracted.sourceUrl)
+                        if (latestSettings.ytUseSponsorBlock) {
+                            scope.launch {
+                                val sb = LectureCutterEngine.fetchSponsorBlockSegments(extracted.sourceUrl)
+                                if (sb.isNotEmpty()) {
+                                    cutSegments = LectureCutterEngine.mergeSegments(cutSegments + sb)
+                                }
+                            }
+                        }
                         val pref = NewPipeYouTubeEngine.pickPreferredTrack(extracted.captionTracks, latestSettings.sourceLang)
                         if (pref != null) {
                             val tlang = if (latestSettings.ytTranslateMode == "YT_TLANG") latestSettings.targetLang else null
@@ -509,6 +557,8 @@ fun YouTubePlayerScreen(
         exoPlayer.addListener(listener)
         onDispose {
             voskBridge.stop()
+            dubController.release()
+            ffmpegEngine.cancel()
             if (isFullscreen) activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
             exoPlayer.removeListener(listener)
             exoPlayer.release()
@@ -531,17 +581,53 @@ fun YouTubePlayerScreen(
         }
     }
 
-    // Poll player position & active cue at 100ms
-    LaunchedEffect(cues, exoPlayer) {
+    // Poll player position, active cue, BLUE-segment smart skip rule & AI Voice Dubbing at 100ms
+    LaunchedEffect(cues, exoPlayer, cutSegments) {
         while (true) {
             positionMs = exoPlayer.currentPosition.coerceAtLeast(0L)
             bufferedMs = exoPlayer.bufferedPosition.coerceAtLeast(0L)
             durationMs = exoPlayer.duration.coerceAtLeast(0L)
+
+            // Exact BLUE segment rule: auto-skip on normal entry, never skip if user landed inside!
+            val skipTarget = skipMachine.checkSkip(positionMs, cutSegments, latestSettings.ytCutEnabled)
+            if (skipTarget != null && exoPlayer.isPlaying) {
+                exoPlayer.seekTo(skipTarget.endMs)
+                dubController.resetCueCursor()
+                skippedBanner = skipTarget
+                positionMs = skipTarget.endMs
+            }
+
             if (cues.isNotEmpty()) {
                 val syncedPos = (positionMs + latestSettings.ytSubSyncOffsetMs).coerceAtLeast(0L)
                 activeCueIdx = SubtitleParser.findActiveCueIndex(cues, syncedPos)
+                val cue = cues.getOrNull(activeCueIdx)
+                val curSettings = latestSettings
+                val tgtLang = curSettings.targetLang
+                val textForDub: (SubtitleCue) -> String = { c ->
+                    if (curSettings.ytTranslateMode == "OFF" || curSettings.ytTranslateMode == "YT_TLANG") c.text
+                    else translatedMap["$tgtLang|${c.index}"].orEmpty().ifBlank { c.text }
+                }
+                if (curSettings.ytDubEnabled && activeCueIdx >= 0) {
+                    dubController.prefetchLookAhead(cues, activeCueIdx, textForDub, tgtLang, curSettings)
+                    dubController.onCueTick(
+                        cue = cue,
+                        spokenText = cue?.let(textForDub).orEmpty(),
+                        targetLang = tgtLang,
+                        settings = curSettings,
+                        isVideoPlaying = exoPlayer.isPlaying,
+                        videoSpeed = curSettings.ytPlaybackSpeed
+                    ) { duck ->
+                        exoPlayer.volume = if (duck) curSettings.ytDubOriginalVolume.coerceIn(0f, 1f) else 1f
+                    }
+                } else {
+                    if (exoPlayer.volume < 0.99f) exoPlayer.volume = 1f
+                    dubController.onCueTick(null, "", tgtLang, curSettings, false, 1f) {
+                        exoPlayer.volume = 1f
+                    }
+                }
             } else {
                 activeCueIdx = -1
+                if (exoPlayer.volume < 0.99f) exoPlayer.volume = 1f
             }
             delay(100L)
         }
@@ -755,6 +841,8 @@ fun YouTubePlayerScreen(
                                 onDoubleTap = { offset ->
                                     val delta = if (offset.x < frameW * 0.5f) -10_000L else 10_000L
                                     val target = (exoPlayer.currentPosition + delta).coerceIn(0L, durationMs.coerceAtLeast(0L))
+                                    skipMachine.onUserSeekedTo(target, cutSegments)
+                                    dubController.resetCueCursor()
                                     exoPlayer.seekTo(target)
                                     gestureHudText = if (delta < 0) "-10s" else "+10s"
                                 }
@@ -801,6 +889,8 @@ fun YouTubePlayerScreen(
                                                 change.consume()
                                                 val seekDelta = ((dx / frameW) * 90_000f).toLong()
                                                 val target = (initialSeek + seekDelta).coerceIn(0L, durationMs)
+                                                skipMachine.onUserSeekedTo(target, cutSegments)
+                                                dubController.resetCueCursor()
                                                 exoPlayer.seekTo(target)
                                                 gestureHudText = "${NewPipeYouTubeEngine.formatDuration(target / 1000L)} (${if (seekDelta >= 0) "+" else ""}${seekDelta / 1000L}s)"
                                             }
@@ -926,20 +1016,46 @@ fun YouTubePlayerScreen(
                                 fontSize = 11.5.sp,
                                 fontWeight = FontWeight.Medium
                             )
-                            Slider(
-                                value = if (seekingByUser) seekSliderFrac else if (durationMs > 0L) (positionMs.toFloat() / durationMs).coerceIn(0f, 1f) else 0f,
-                                onValueChange = { f -> seekingByUser = true; seekSliderFrac = f; showControls() },
-                                onValueChangeFinished = {
-                                    if (durationMs > 0L) exoPlayer.seekTo((seekSliderFrac * durationMs).toLong())
-                                    seekingByUser = false
-                                },
-                                colors = SliderDefaults.colors(
-                                    thumbColor = YtColors.Red,
-                                    activeTrackColor = YtColors.Red,
-                                    inactiveTrackColor = Color.White.copy(alpha = 0.35f)
-                                ),
-                                modifier = Modifier.weight(1f).padding(horizontal = 6.dp).height(24.dp)
-                            )
+                            Box(
+                                modifier = Modifier.weight(1f).padding(horizontal = 6.dp).height(24.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                // BLUE non-lecture segments overlay right on the seekbar!
+                                if (settings.ytShowBlueSegments && durationMs > 0L && cutSegments.any { it.isCut }) {
+                                    Canvas(modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp).height(4.dp)) {
+                                        val w = size.width
+                                        val h = size.height
+                                        cutSegments.filter { it.isCut }.forEach { seg ->
+                                            val sx = (seg.startMs.toFloat() / durationMs).coerceIn(0f, 1f) * w
+                                            val ex = (seg.endMs.toFloat() / durationMs).coerceIn(0f, 1f) * w
+                                            drawRect(
+                                                color = YtColors.Blue,
+                                                topLeft = Offset(sx, 0f),
+                                                size = Size((ex - sx).coerceAtLeast(3f), h)
+                                            )
+                                        }
+                                    }
+                                }
+                                Slider(
+                                    value = if (seekingByUser) seekSliderFrac else if (durationMs > 0L) (positionMs.toFloat() / durationMs).coerceIn(0f, 1f) else 0f,
+                                    onValueChange = { f -> seekingByUser = true; seekSliderFrac = f; showControls() },
+                                    onValueChangeFinished = {
+                                        if (durationMs > 0L) {
+                                            val target = (seekSliderFrac * durationMs).toLong()
+                                            skipMachine.onUserSeekedTo(target, cutSegments)
+                                            dubController.resetCueCursor()
+                                            exoPlayer.seekTo(target)
+                                        }
+                                        seekingByUser = false
+                                    },
+                                    colors = SliderDefaults.colors(
+                                        thumbColor = YtColors.Red,
+                                        activeTrackColor = YtColors.Red,
+                                        inactiveTrackColor = Color.White.copy(alpha = 0.25f)
+                                    ),
+                                    modifier = Modifier.fillMaxWidth().height(24.dp)
+                                )
+                            }
                             IconButton(onClick = { toggleFullscreen() }, modifier = Modifier.size(32.dp)) {
                                 Icon(if (isFullscreen) LucideIcons.Minimize2 else LucideIcons.Maximize2, "Fullscreen", tint = Color.White, modifier = Modifier.size(17.dp))
                             }
@@ -947,11 +1063,60 @@ fun YouTubePlayerScreen(
                     }
                 }
 
-                // Thin red progress bar at bottom edge when controls are hidden
+                // Thin red progress bar (+ BLUE non-lecture markers!) at bottom edge when controls are hidden
                 if (!controlsVisible && durationMs > 0L) {
                     val frac = (positionMs.toFloat() / durationMs).coerceIn(0f, 1f)
-                    Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(2.5.dp).background(Color.White.copy(0.25f))) {
-                        Box(Modifier.fillMaxWidth(frac).height(2.5.dp).background(YtColors.Red))
+                    Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(3.dp).background(Color.White.copy(0.25f))) {
+                        Box(Modifier.fillMaxWidth(frac).height(3.dp).background(YtColors.Red))
+                        if (settings.ytShowBlueSegments && cutSegments.any { it.isCut }) {
+                            Canvas(modifier = Modifier.fillMaxSize()) {
+                                val w = size.width
+                                val h = size.height
+                                cutSegments.filter { it.isCut }.forEach { seg ->
+                                    val sx = (seg.startMs.toFloat() / durationMs).coerceIn(0f, 1f) * w
+                                    val ex = (seg.endMs.toFloat() / durationMs).coerceIn(0f, 1f) * w
+                                    drawRect(
+                                        color = YtColors.Blue,
+                                        topLeft = Offset(sx, 0f),
+                                        size = Size((ex - sx).coerceAtLeast(3f), h)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Transient "Skipped non-lecture part · Tap to watch" pill (lets user jump INTO blue & finish it!)
+                skippedBanner?.let { seg ->
+                    Surface(
+                        color = Color(0xE6132840),
+                        shape = RoundedCornerShape(16.dp),
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .padding(top = 10.dp)
+                            .clip(RoundedCornerShape(16.dp))
+                            .border(1.dp, YtColors.Blue, RoundedCornerShape(16.dp))
+                            .clickable {
+                                val backMs = (seg.startMs + 80L).coerceAtLeast(0L)
+                                skipMachine.onUserSeekedTo(backMs, cutSegments)
+                                dubController.resetCueCursor()
+                                exoPlayer.seekTo(backMs)
+                                skippedBanner = null
+                            }
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Icon(LucideIcons.FastForward, null, tint = YtColors.Blue, modifier = Modifier.size(14.dp))
+                            Text(
+                                "Skipped: ${seg.label} · Tap to watch",
+                                color = Color.White,
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.Medium
+                            )
+                        }
                     }
                 }
 
@@ -1143,6 +1308,21 @@ fun YouTubePlayerScreen(
                             YtActionPill("Captions & Translate", LucideIcons.Captions, active = !captionsOff || settings.ytVoskFallbackEnabled) {
                                 showCcSheet = true
                             }
+                            YtActionPill(
+                                label = if (settings.ytDubEnabled) "AI Dub ON" else "AI Dub",
+                                icon = LucideIcons.Sparkles,
+                                active = settings.ytDubEnabled
+                            ) {
+                                showAiDubSheet = true
+                            }
+                            val cutCount = cutSegments.count { it.isCut }
+                            YtActionPill(
+                                label = if (cutCount > 0) "Lecture Cut ($cutCount)" else "Lecture Cut",
+                                icon = LucideIcons.Scissors,
+                                active = settings.ytCutEnabled && cutCount > 0
+                            ) {
+                                showLectureCutSheet = true
+                            }
                             YtActionPill("Transcript", LucideIcons.ListVideo) {
                                 showTranscriptSheet = true
                             }
@@ -1187,7 +1367,11 @@ fun YouTubePlayerScreen(
                                     Surface(
                                         color = YtColors.Pill,
                                         shape = RoundedCornerShape(8.dp),
-                                        modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable { exoPlayer.seekTo(ch.startMs) }
+                                        modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable {
+                                            skipMachine.onUserSeekedTo(ch.startMs, cutSegments)
+                                            dubController.resetCueCursor()
+                                            exoPlayer.seekTo(ch.startMs)
+                                        }
                                     ) {
                                         Row(modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                             Text(NewPipeYouTubeEngine.formatDuration(ch.startMs / 1000L), color = YtColors.Blue, fontSize = 11.5.sp, fontWeight = FontWeight.Medium)
@@ -1388,7 +1572,12 @@ fun YouTubePlayerScreen(
         ModalBottomSheet(onDismissRequest = { showDescriptionSheet = false }, containerColor = YtColors.Surface, dragHandle = null) {
             YtDescriptionSheetContent(
                 media = media!!,
-                onSeekChapter = { ms -> exoPlayer.seekTo(ms); showDescriptionSheet = false },
+                onSeekChapter = { ms ->
+                    skipMachine.onUserSeekedTo(ms, cutSegments)
+                    dubController.resetCueCursor()
+                    exoPlayer.seekTo(ms)
+                    showDescriptionSheet = false
+                },
                 onClose = { showDescriptionSheet = false }
             )
         }
@@ -1403,12 +1592,178 @@ fun YouTubePlayerScreen(
                 targetLang = settings.targetLang,
                 showOriginal = settings.ytSubShowOriginal,
                 showTranslated = settings.ytSubShowTranslated && settings.ytTranslateMode != "OFF" && settings.ytTranslateMode != "YT_TLANG",
-                onSeek = { ms -> exoPlayer.seekTo(ms); exoPlayer.playWhenReady = true; showTranscriptSheet = false },
+                onSeek = { ms ->
+                    skipMachine.onUserSeekedTo(ms, cutSegments)
+                    dubController.resetCueCursor()
+                    exoPlayer.seekTo(ms)
+                    exoPlayer.playWhenReady = true
+                    showTranscriptSheet = false
+                },
                 onSpeak = { txt, isTrans ->
                     viewModel.speak(txt, if (isTrans) settings.targetLang else (selectedTrack?.languageTag?.removeSuffix("-orig") ?: settings.sourceLang))
                 },
                 onCopy = viewModel::copyText,
                 onClose = { showTranscriptSheet = false }
+            )
+        }
+    }
+
+    if (showAiDubSheet) {
+        ModalBottomSheet(onDismissRequest = { showAiDubSheet = false }, containerColor = YtColors.Surface, dragHandle = null) {
+            YtAiDubSheetContent(
+                settings = settings,
+                dubState = dubState,
+                installedPackIds = installedVoicePacks,
+                downloads = voiceDownloads,
+                hasCues = cues.isNotEmpty(),
+                onUpdateSettings = viewModel::updateSettings,
+                onDownloadPack = { spec ->
+                    scope.launch {
+                        voicePackManager.downloadAndInstall(spec)
+                            .onSuccess {
+                                viewModel.updateSettings { it.copy(ytSelectedVoicePackId = spec.id) }
+                                viewModel.notify("Installed ${spec.name}")
+                            }
+                            .onFailure { err -> viewModel.notify(err.message ?: "Download failed") }
+                    }
+                },
+                onCancelDownload = voicePackManager::cancel,
+                onDeletePack = { id ->
+                    voicePackManager.delete(id)
+                    viewModel.notify("Voice pack deleted")
+                },
+                onStartBatchDub = {
+                    val cur = latestSettings
+                    val tgt = cur.targetLang
+                    val txtFn: (SubtitleCue) -> String = { c ->
+                        if (cur.ytTranslateMode == "OFF" || cur.ytTranslateMode == "YT_TLANG") c.text
+                        else translatedMap["$tgt|${c.index}"].orEmpty().ifBlank { c.text }
+                    }
+                    dubController.startBatchDub(cues, txtFn, tgt, cur)
+                },
+                onCancelBatchDub = dubController::cancelBatchDub,
+                onClearCache = dubController::clearCache,
+                onClose = { showAiDubSheet = false }
+            )
+        }
+    }
+
+    if (showLectureCutSheet) {
+        ModalBottomSheet(onDismissRequest = { showLectureCutSheet = false }, containerColor = YtColors.Surface, dragHandle = null) {
+            YtLectureCutSheetContent(
+                settings = settings,
+                segments = cutSegments,
+                totalDurationMs = durationMs,
+                analyzing = analyzingCuts,
+                analyzeStatus = analyzeStatus,
+                ffmpegState = ffmpegState,
+                hasCues = cues.isNotEmpty(),
+                hasDubClips = dubState.cachedClips > 0,
+                onUpdateSettings = viewModel::updateSettings,
+                onRunLocalAnalyze = {
+                    val m = media ?: return@YtLectureCutSheetContent
+                    analyzingCuts = true
+                    analyzeStatus = "Scanning transcript & SponsorBlock…"
+                    scope.launch {
+                        val local = withContext(Dispatchers.Default) {
+                            LectureCutterEngine.analyzeOnDevice(cues, durationMs, latestSettings.ytCutSensitivity)
+                        }
+                        val sb = if (!isLocalFile && latestSettings.ytUseSponsorBlock) {
+                            LectureCutterEngine.fetchSponsorBlockSegments(m.sourceUrl)
+                        } else emptyList()
+                        val merged = LectureCutterEngine.mergeSegments(local + sb)
+                        cutSegments = merged
+                        analyzeStatus = "Found ${merged.size} non-lecture BLUE segments (${local.size} on-device, ${sb.size} SponsorBlock)"
+                        analyzingCuts = false
+                    }
+                },
+                onRunNvidiaAnalyze = {
+                    if (cues.isEmpty()) return@YtLectureCutSheetContent
+                    analyzingCuts = true
+                    analyzeStatus = "Sending lecture transcript to NVIDIA AI…"
+                    scope.launch {
+                        NvidiaNimClient.analyzeLectureSegments(
+                            apiKey = latestSettings.nvidiaApiKey,
+                            model = latestSettings.nvidiaLlmModel,
+                            cues = cues,
+                            sensitivity = latestSettings.ytCutSensitivity
+                        ) { _, msg -> analyzeStatus = msg }
+                            .onSuccess { aiSegs ->
+                                val sb = if (!isLocalFile && latestSettings.ytUseSponsorBlock && media != null) {
+                                    LectureCutterEngine.fetchSponsorBlockSegments(media!!.sourceUrl)
+                                } else emptyList()
+                                val merged = LectureCutterEngine.mergeSegments(aiSegs + sb)
+                                cutSegments = merged
+                                analyzeStatus = "NVIDIA AI found ${aiSegs.size} non-lecture parts (+${sb.size} SponsorBlock)"
+                            }
+                            .onFailure { err ->
+                                analyzeStatus = "NVIDIA AI error: ${err.message}"
+                            }
+                        analyzingCuts = false
+                    }
+                },
+                onToggleSegmentCut = { segId ->
+                    cutSegments = cutSegments.map { if (it.id == segId) it.copy(isCut = !it.isCut) else it }
+                },
+                onJumpToSegment = { ms ->
+                    skipMachine.onUserSeekedTo(ms, cutSegments)
+                    dubController.resetCueCursor()
+                    exoPlayer.seekTo(ms)
+                    exoPlayer.playWhenReady = true
+                    showLectureCutSheet = false
+                },
+                onClearSegments = {
+                    cutSegments = emptyList()
+                    skipMachine.reset()
+                    analyzeStatus = ""
+                },
+                onExportCleanMp4 = {
+                    val m = media ?: return@YtLectureCutSheetContent
+                    scope.launch {
+                        val src = resolveMediaInputForFfmpeg(context, m, isLocalFile)
+                        if (src != null) {
+                            ffmpegEngine.exportCleanLectureMp4(src, durationMs, cutSegments, m.title)
+                        } else {
+                            viewModel.notify("No playable video source available for FFmpeg")
+                        }
+                    }
+                },
+                onExportDubM4a = {
+                    val m = media ?: return@YtLectureCutSheetContent
+                    scope.launch {
+                        val src = resolveMediaInputForFfmpeg(context, m, isLocalFile, preferAudio = true)
+                        if (src != null) {
+                            val cur = latestSettings
+                            val provider = dubController.resolveProvider(cur)
+                            val voiceId = if (provider == "NVIDIA") cur.nvidiaTtsVoice else "${cur.ytSelectedVoicePackId}:${cur.ytSelectedSpeakerId}"
+                            val tgt = cur.targetLang
+                            val timed = cues.mapNotNull { cue ->
+                                val txt = if (cur.ytTranslateMode == "OFF" || cur.ytTranslateMode == "YT_TLANG") cue.text
+                                    else translatedMap["$tgt|${cue.index}"].orEmpty().ifBlank { cue.text }
+                                val key = dubController.clipKey(cue.index, txt.trim(), tgt, provider, voiceId)
+                                val file = dubController.getCachedClip(key) ?: return@mapNotNull null
+                                cue.startMs to file
+                            }
+                            ffmpegEngine.exportAiDubbedAudioM4a(src, durationMs, timed, cur.ytDubOriginalVolume, m.title)
+                        } else {
+                            viewModel.notify("No audio source available for FFmpeg")
+                        }
+                    }
+                },
+                onExtractWav = {
+                    val m = media ?: return@YtLectureCutSheetContent
+                    scope.launch {
+                        val src = resolveMediaInputForFfmpeg(context, m, isLocalFile, preferAudio = true)
+                        if (src != null) {
+                            ffmpegEngine.extractWav16k(src, durationMs, m.title)
+                        } else {
+                            viewModel.notify("No source available for FFmpeg")
+                        }
+                    }
+                },
+                onCancelFfmpeg = ffmpegEngine::cancel,
+                onShareFile = ffmpegEngine::shareOutput,
+                onClose = { showLectureCutSheet = false }
             )
         }
     }
@@ -1456,4 +1811,31 @@ fun YouTubePlayerScreen(
             }
         }
     }
+}
+
+/**
+ * Resolves a real filesystem path for local `content://` URIs (copying into cacheDir safely on IO)
+ * or returns the direct HTTPS media stream URL for FFmpeg 8.1 LTS processing.
+ */
+private suspend fun resolveMediaInputForFfmpeg(
+    context: Context,
+    media: ExtractedMedia,
+    isLocalFile: Boolean,
+    preferAudio: Boolean = false
+): String? = withContext(Dispatchers.IO) {
+    if (!isLocalFile) {
+        return@withContext if (preferAudio) {
+            media.audioStreamUrl ?: media.hlsUrl ?: media.bestPlayableUrl
+        } else {
+            media.bestPlayableUrl
+        }
+    }
+    val uri = runCatching { Uri.parse(media.sourceUrl) }.getOrNull() ?: return@withContext null
+    runCatching {
+        val out = java.io.File(context.cacheDir, "ffmpeg_input_media.bin")
+        context.contentResolver.openInputStream(uri)?.use { input ->
+            out.outputStream().use { output -> input.copyTo(output, bufferSize = 64 * 1024) }
+        } ?: return@withContext null
+        out.absolutePath
+    }.getOrNull()
 }

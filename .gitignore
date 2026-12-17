@@ -14,3 +14,4 @@
 *.keystore
 !debug.keystore
 keystore.properties
+app/libs/*.aar

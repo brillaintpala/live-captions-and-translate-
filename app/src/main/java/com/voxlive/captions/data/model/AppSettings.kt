@@ -101,6 +101,23 @@ data class AppSettings(
     val ytResizeMode: String = "FIT",      // FIT, FILL, ZOOM
     val ytVoskFallbackEnabled: Boolean = false,
 
+    // AI Voice Dubbing (NVIDIA MagpieTTS free API + downloadable offline Sherpa-ONNX neural voices)
+    val nvidiaApiKey: String = "",
+    val nvidiaLlmModel: String = "meta/llama-3.3-70b-instruct",
+    val nvidiaTtsVoice: String = "Magpie-Multilingual.EN-US.Aria",
+    val ytDubEnabled: Boolean = false,
+    val ytDubProvider: String = "AUTO",    // AUTO, NVIDIA, SHERPA, SYSTEM
+    val ytDubOriginalVolume: Float = 0.12f,
+    val ytDubSpeedMatch: Boolean = true,
+    val ytSelectedVoicePackId: String = "supertonic-3-int8",
+    val ytSelectedSpeakerId: Int = 0,
+
+    // Smart AI Lecture Cutter (independent toggles + BLUE segment timeline rule)
+    val ytCutEnabled: Boolean = false,
+    val ytShowBlueSegments: Boolean = true,
+    val ytUseSponsorBlock: Boolean = true,
+    val ytCutSensitivity: Float = 0.55f,
+
     // TTS / Voice Interpreter
     val ttsAutoSpeakLive: Boolean = false,
     val ttsAutoSpeakConverse: Boolean = true,

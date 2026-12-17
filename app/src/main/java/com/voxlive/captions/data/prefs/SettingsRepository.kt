@@ -88,6 +88,21 @@ class SettingsRepository(private val context: Context) {
         val YT_RESIZE_MODE = stringPreferencesKey("yt_resize_mode")
         val YT_VOSK_FALLBACK = booleanPreferencesKey("yt_vosk_fallback")
 
+        val NVIDIA_API_KEY = stringPreferencesKey("nvidia_api_key")
+        val NVIDIA_LLM_MODEL = stringPreferencesKey("nvidia_llm_model")
+        val NVIDIA_TTS_VOICE = stringPreferencesKey("nvidia_tts_voice")
+        val YT_DUB_ENABLED = booleanPreferencesKey("yt_dub_enabled")
+        val YT_DUB_PROVIDER = stringPreferencesKey("yt_dub_provider")
+        val YT_DUB_ORIG_VOL = floatPreferencesKey("yt_dub_orig_vol")
+        val YT_DUB_SPEED_MATCH = booleanPreferencesKey("yt_dub_speed_match")
+        val YT_VOICE_PACK_ID = stringPreferencesKey("yt_voice_pack_id")
+        val YT_SPEAKER_ID = intPreferencesKey("yt_speaker_id")
+
+        val YT_CUT_ENABLED = booleanPreferencesKey("yt_cut_enabled")
+        val YT_SHOW_BLUE_SEGS = booleanPreferencesKey("yt_show_blue_segs")
+        val YT_USE_SPONSORBLOCK = booleanPreferencesKey("yt_use_sponsorblock")
+        val YT_CUT_SENSITIVITY = floatPreferencesKey("yt_cut_sensitivity")
+
         val TTS_AUTO_LIVE = booleanPreferencesKey("tts_auto_live")
         val TTS_AUTO_CONVERSE = booleanPreferencesKey("tts_auto_converse")
         val TTS_RATE = floatPreferencesKey("tts_rate")
@@ -165,6 +180,21 @@ class SettingsRepository(private val context: Context) {
             p[Keys.YT_RESIZE_MODE] = next.ytResizeMode
             p[Keys.YT_VOSK_FALLBACK] = next.ytVoskFallbackEnabled
 
+            p[Keys.NVIDIA_API_KEY] = next.nvidiaApiKey.trim()
+            p[Keys.NVIDIA_LLM_MODEL] = next.nvidiaLlmModel.trim().ifBlank { "meta/llama-3.3-70b-instruct" }
+            p[Keys.NVIDIA_TTS_VOICE] = next.nvidiaTtsVoice
+            p[Keys.YT_DUB_ENABLED] = next.ytDubEnabled
+            p[Keys.YT_DUB_PROVIDER] = next.ytDubProvider
+            p[Keys.YT_DUB_ORIG_VOL] = next.ytDubOriginalVolume.coerceIn(0f, 1f)
+            p[Keys.YT_DUB_SPEED_MATCH] = next.ytDubSpeedMatch
+            p[Keys.YT_VOICE_PACK_ID] = next.ytSelectedVoicePackId
+            p[Keys.YT_SPEAKER_ID] = next.ytSelectedSpeakerId.coerceAtLeast(0)
+
+            p[Keys.YT_CUT_ENABLED] = next.ytCutEnabled
+            p[Keys.YT_SHOW_BLUE_SEGS] = next.ytShowBlueSegments
+            p[Keys.YT_USE_SPONSORBLOCK] = next.ytUseSponsorBlock
+            p[Keys.YT_CUT_SENSITIVITY] = next.ytCutSensitivity.coerceIn(0.2f, 0.9f)
+
             p[Keys.TTS_AUTO_LIVE] = next.ttsAutoSpeakLive
             p[Keys.TTS_AUTO_CONVERSE] = next.ttsAutoSpeakConverse
             p[Keys.TTS_RATE] = next.ttsSpeechRate
@@ -240,6 +270,21 @@ class SettingsRepository(private val context: Context) {
             ytTranslateMode = p[Keys.YT_TRANSLATE_MODE] ?: d.ytTranslateMode,
             ytResizeMode = p[Keys.YT_RESIZE_MODE] ?: d.ytResizeMode,
             ytVoskFallbackEnabled = p[Keys.YT_VOSK_FALLBACK] ?: d.ytVoskFallbackEnabled,
+
+            nvidiaApiKey = p[Keys.NVIDIA_API_KEY] ?: d.nvidiaApiKey,
+            nvidiaLlmModel = p[Keys.NVIDIA_LLM_MODEL] ?: d.nvidiaLlmModel,
+            nvidiaTtsVoice = p[Keys.NVIDIA_TTS_VOICE] ?: d.nvidiaTtsVoice,
+            ytDubEnabled = p[Keys.YT_DUB_ENABLED] ?: d.ytDubEnabled,
+            ytDubProvider = p[Keys.YT_DUB_PROVIDER] ?: d.ytDubProvider,
+            ytDubOriginalVolume = p[Keys.YT_DUB_ORIG_VOL] ?: d.ytDubOriginalVolume,
+            ytDubSpeedMatch = p[Keys.YT_DUB_SPEED_MATCH] ?: d.ytDubSpeedMatch,
+            ytSelectedVoicePackId = p[Keys.YT_VOICE_PACK_ID] ?: d.ytSelectedVoicePackId,
+            ytSelectedSpeakerId = p[Keys.YT_SPEAKER_ID] ?: d.ytSelectedSpeakerId,
+
+            ytCutEnabled = p[Keys.YT_CUT_ENABLED] ?: d.ytCutEnabled,
+            ytShowBlueSegments = p[Keys.YT_SHOW_BLUE_SEGS] ?: d.ytShowBlueSegments,
+            ytUseSponsorBlock = p[Keys.YT_USE_SPONSORBLOCK] ?: d.ytUseSponsorBlock,
+            ytCutSensitivity = p[Keys.YT_CUT_SENSITIVITY] ?: d.ytCutSensitivity,
 
             ttsAutoSpeakLive = p[Keys.TTS_AUTO_LIVE] ?: d.ttsAutoSpeakLive,
             ttsAutoSpeakConverse = p[Keys.TTS_AUTO_CONVERSE] ?: d.ttsAutoSpeakConverse,

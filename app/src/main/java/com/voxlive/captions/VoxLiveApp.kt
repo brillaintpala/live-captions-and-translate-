@@ -8,6 +8,8 @@ import com.voxlive.captions.data.model.AppSettings
 import com.voxlive.captions.data.model.RuntimeState
 import com.voxlive.captions.data.prefs.SettingsRepository
 import com.voxlive.captions.data.storage.SessionRepository
+import com.voxlive.captions.engine.ai.SherpaTtsEngine
+import com.voxlive.captions.engine.ai.VoicePackManager
 import com.voxlive.captions.engine.speech.VoskModelManager
 import com.voxlive.captions.engine.translation.MlKitTranslator
 import com.voxlive.captions.engine.translation.TranslationCoordinator
@@ -36,6 +38,10 @@ class VoxLiveApp : Application() {
         private set
     lateinit var ttsSpeaker: TtsSpeaker
         private set
+    lateinit var voicePackManager: VoicePackManager
+        private set
+    lateinit var sherpaTtsEngine: SherpaTtsEngine
+        private set
 
     val runtimeState = MutableStateFlow(RuntimeState())
     private val _currentSettings = MutableStateFlow(AppSettings())
@@ -52,6 +58,8 @@ class VoxLiveApp : Application() {
         mlKitTranslator = MlKitTranslator()
         translationCoordinator = TranslationCoordinator(mlKitTranslator)
         ttsSpeaker = TtsSpeaker(this)
+        voicePackManager = VoicePackManager(this)
+        sherpaTtsEngine = SherpaTtsEngine()
 
         appScope.launch {
             sessionRepository.loadAll()
@@ -66,6 +74,7 @@ class VoxLiveApp : Application() {
     override fun onTerminate() {
         mlKitTranslator.close()
         ttsSpeaker.shutdown()
+        sherpaTtsEngine.release()
         super.onTerminate()
     }
 

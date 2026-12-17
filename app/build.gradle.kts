@@ -14,8 +14,8 @@ android {
         applicationId = "com.voxlive.captions"
         minSdk = 26
         targetSdk = 35
-        versionCode = 5
-        versionName = "1.4.0"
+        versionCode = 6
+        versionName = "1.5.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
@@ -25,13 +25,14 @@ android {
 
     androidResources {
         localeFilters += listOf("en")
+        noCompress += listOf("onnx", "bin", "ort", "tflite")
     }
 
     splits {
         abi {
             isEnable = true
             reset()
-            include("arm64-v8a", "armeabi-v7a")
+            include("arm64-v8a")
             isUniversalApk = false
         }
     }
@@ -152,6 +153,12 @@ dependencies {
     implementation(libs.media3.exoplayer)
     implementation(libs.media3.exoplayer.hls)
     implementation(libs.media3.ui)
+
+    // Powerhouse Studio AI & Video Engine (downloaded into app/libs/ by CI):
+    // - sherpa-onnx v2.0.4: On-device Neural TTS (Supertonic-3, Kokoro, Kitten, Piper)
+    // - ffmpeg-kit-full 8.1.9 LTS (16KB page aligned, SDK 35, LGPL): Trim non-lecture parts, mux AI dubs & extract audio
+    implementation(fileTree(mapOf("dir" to "libs", "include" to listOf("*.aar"))))
+    implementation("com.arthenica:smart-exception-java:0.2.1")
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
