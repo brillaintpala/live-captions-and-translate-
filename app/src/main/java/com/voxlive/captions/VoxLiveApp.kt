@@ -82,7 +82,10 @@ class VoxLiveApp : Application() {
             dubController = aiDubController,
             translationCoordinator = translationCoordinator,
             settingsProvider = { _currentSettings.value },
-            bestVoskDirProvider = { lang -> voskModelManager.getBestInstalledModelDir(lang) }
+            bestVoskDirProvider = { lang ->
+                voskModelManager.getBestInstalledForLang(lang)?.first
+                    ?: voskModelManager.getBestInstalledForLang("auto")?.first
+            }
         )
 
         appScope.launch {
