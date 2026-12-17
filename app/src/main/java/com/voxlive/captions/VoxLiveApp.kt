@@ -12,10 +12,12 @@ import com.voxlive.captions.data.storage.VideoSessionStore
 import com.voxlive.captions.engine.ai.AiDubController
 import com.voxlive.captions.engine.ai.SherpaTtsEngine
 import com.voxlive.captions.engine.ai.VoicePackManager
+import com.voxlive.captions.engine.ffmpeg.FFmpegStudioEngine
 import com.voxlive.captions.engine.speech.VoskModelManager
 import com.voxlive.captions.engine.translation.MlKitTranslator
 import com.voxlive.captions.engine.translation.TranslationCoordinator
 import com.voxlive.captions.engine.tts.TtsSpeaker
+import com.voxlive.captions.engine.youtube.StudioPlayerManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -48,11 +50,16 @@ class VoxLiveApp : Application() {
         private set
     lateinit var videoSessionStore: VideoSessionStore
         private set
+    lateinit var ffmpegStudioEngine: FFmpegStudioEngine
+        private set
+    lateinit var studioPlayerManager: StudioPlayerManager
+        private set
 
     val runtimeState = MutableStateFlow(RuntimeState())
     private val _currentSettings = MutableStateFlow(AppSettings())
     val currentSettings: StateFlow<AppSettings> = _currentSettings.asStateFlow()
 
+    @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
     override fun onCreate() {
         super.onCreate()
         instance = this
@@ -68,6 +75,15 @@ class VoxLiveApp : Application() {
         sherpaTtsEngine = SherpaTtsEngine()
         aiDubController = AiDubController(this, voicePackManager, sherpaTtsEngine, ttsSpeaker)
         videoSessionStore = VideoSessionStore(this)
+        ffmpegStudioEngine = FFmpegStudioEngine(this)
+        studioPlayerManager = StudioPlayerManager(
+            context = this,
+            sessionStore = videoSessionStore,
+            dubController = aiDubController,
+            translationCoordinator = translationCoordinator,
+            settingsProvider = { _currentSettings.value },
+            bestVoskDirProvider = { lang -> voskModelManager.getBestInstalledModelDir(lang) }
+        )
 
         appScope.launch {
             sessionRepository.loadAll()
@@ -79,7 +95,9 @@ class VoxLiveApp : Application() {
         }
     }
 
+    @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
     override fun onTerminate() {
+        studioPlayerManager.release()
         aiDubController.release()
         mlKitTranslator.close()
         ttsSpeaker.shutdown()

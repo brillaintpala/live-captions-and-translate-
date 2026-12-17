@@ -26,6 +26,7 @@ data class DubUiState(
     val statusLabel: String = "Idle",
     val activeProvider: String = "",
     val isSpeaking: Boolean = false,
+    val isSynthesizing: Boolean = false,
     val isBatchRunning: Boolean = false,
     val batchProgress: Float = 0f,
     val batchDone: Int = 0,
@@ -35,12 +36,13 @@ data class DubUiState(
 )
 
 /**
- * App-wide singleton coordinating real-time & batch AI voice dubbing synced to video playback.
- * Key v1.6.0 fixes:
- * - Lives in `VoxLiveApp` (NEVER destroyed when leaving/rotating/minimizing the video screen!)
- * - Stores WAV clips persistently per video in `filesDir/ai_dub_cache/<videoKey>/` so closing
- *   and reopening the app **preserves 100% of pre-dubbed audio without refreshing!**
- * - Supports 1-tap `previewVoice()` testing for both offline Sherpa-ONNX packs & NVIDIA MagpieTTS.
+ * App-wide singleton coordinating real-time & batch AI voice dubbing synced to video playback (v1.7.0).
+ * Fixes original vs dub audio clashing / overlapping:
+ * - Exclusive single-voice playback (`isBusy` = speaking OR synthesizing active cue)
+ * - Reports `onHoldVideoForDub(Boolean)` so the video briefly pauses while a dub finishes speaking
+ *   or synthesizing instead of original & AI talking over each other or hard-cutting sentences!
+ * - Properly hooks `TtsSpeaker` `UtteranceProgressListener` completion for OS TTS fallback!
+ * - Persists every pre-dubbed WAV clip per video in `filesDir/ai_dub_cache/<videoKey>/`.
  */
 class AiDubController(
     context: Context,
@@ -52,12 +54,15 @@ class AiDubController(
     private val previewFile = File(context.cacheDir, "ai_voice_preview.wav")
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
-    // videoKey -> (clipKey -> WAV File)
     private val perVideoClips = ConcurrentHashMap<String, ConcurrentHashMap<String, File>>()
     private val inflight = ConcurrentHashMap.newKeySet<String>()
 
     @Volatile
     private var activeVideoKey: String = "default"
+    @Volatile
+    private var speakingStartedAtMs: Long = 0L
+    @Volatile
+    private var synthStartedAtMs: Long = 0L
     private var player: MediaPlayer? = null
     private var previewPlayer: MediaPlayer? = null
     private var batchJob: Job? = null
@@ -67,10 +72,6 @@ class AiDubController(
     private val _state = MutableStateFlow(DubUiState())
     val state: StateFlow<DubUiState> = _state.asStateFlow()
 
-    /**
-     * Binds controller to a video key and IMMEDIATELY restores all previously pre-dubbed WAV clips
-     * saved on disk — so closing and reopening the app restores pre-dub progress instantaneously.
-     */
     fun bindVideo(videoKey: String) {
         val safe = videoKey.ifBlank { "default" }
         activeVideoKey = safe
@@ -96,12 +97,6 @@ class AiDubController(
         val dir = File(rootCacheDir, videoKey)
         if (!dir.isDirectory) return 0
         return dir.listFiles()?.count { it.extension.equals("wav", true) && it.length() > 100L } ?: 0
-    }
-
-    fun totalCacheSizeMb(): Float {
-        var bytes = 0L
-        rootCacheDir.walkTopDown().filter { it.isFile }.forEach { bytes += it.length() }
-        return bytes / 1_048_576f
     }
 
     fun getCachedClip(key: String, videoKey: String = activeVideoKey): File? {
@@ -169,59 +164,89 @@ class AiDubController(
         }
     }
 
+    /**
+     * Synchronized exclusive cue tick:
+     * - NEVER overlaps two dub clips or cuts off a sentence mid-word!
+     * - Returns `holdVideo = true` while waiting for a finishing sentence or uncached synthesis
+     *   so the video never rushes ahead or lets original speech collide with AI dub!
+     */
     fun onCueTick(
         cue: SubtitleCue?,
         spokenText: String,
         targetLang: String,
         settings: AppSettings,
-        isVideoPlaying: Boolean,
-        videoSpeed: Float,
-        onDuckChanged: (Boolean) -> Unit
-    ) {
-        if (!settings.ytDubEnabled || !isVideoPlaying || cue == null) {
-            if (_state.value.isSpeaking) {
-                stopPlayback()
-                onDuckChanged(false)
-            }
-            return
+        allowPlayback: Boolean,
+        videoSpeed: Float
+    ): Boolean {
+        if (!settings.ytDubEnabled || !allowPlayback) {
+            if (_state.value.isSpeaking || _state.value.isSynthesizing) stopPlayback()
+            return false
         }
+
+        val now = System.currentTimeMillis()
+        // Safety timeouts so video can never stay stuck paused
+        if (_state.value.isSpeaking && now - speakingStartedAtMs > 12_000L) {
+            stopPlayback()
+        }
+        if (_state.value.isSynthesizing && now - synthStartedAtMs > 8_000L) {
+            _state.update { it.copy(isSynthesizing = false) }
+        }
+
+        // Wait cleanly while previous dub sentence finishes (prevents clipping & overlap!)
+        if (_state.value.isSpeaking) {
+            val nextCueKey = cue?.let {
+                val p = resolveProvider(settings)
+                val v = if (p == "NVIDIA") settings.nvidiaTtsVoice else "${settings.ytSelectedVoicePackId}:${settings.ytSelectedSpeakerId}"
+                clipKey(it.index, spokenText.trim(), targetLang, p, v)
+            }
+            // Hold video if a DIFFERENT cue arrived while current sentence is still speaking!
+            return nextCueKey != null && nextCueKey != lastSpokenKey
+        }
+        // Hold video briefly while synthesizing active cue (prevents blasting original voice into the gap)
+        if (_state.value.isSynthesizing) {
+            return true
+        }
+
+        if (cue == null) return false
         val txt = spokenText.trim()
-        if (txt.isEmpty()) return
+        if (txt.isEmpty()) return false
 
         val vKey = activeVideoKey
         val provider = resolveProvider(settings)
         val voiceId = if (provider == "NVIDIA") settings.nvidiaTtsVoice else "${settings.ytSelectedVoicePackId}:${settings.ytSelectedSpeakerId}"
         val key = clipKey(cue.index, txt, targetLang, provider, voiceId)
-        if (key == lastSpokenKey) return
+        if (key == lastSpokenKey) return false
         lastSpokenKey = key
 
         if (provider == "SYSTEM") {
-            _state.update { it.copy(activeProvider = "OS TTS", statusLabel = "Speaking (OS TTS)", isSpeaking = true) }
-            onDuckChanged(true)
-            osTts.speak(txt, targetLang, speechRate = videoSpeed.coerceIn(0.8f, 1.5f), pitch = 1.0f)
-            return
+            speakingStartedAtMs = System.currentTimeMillis()
+            _state.update { it.copy(activeProvider = "OS TTS", statusLabel = "Speaking (OS TTS)", isSpeaking = true, isSynthesizing = false) }
+            osTts.speak(txt, targetLang, speechRate = videoSpeed.coerceIn(0.85f, 1.55f), pitch = 1.0f, flush = true) {
+                _state.update { it.copy(isSpeaking = false, statusLabel = if (it.cachedClips > 0) "Saved (${it.cachedClips} clips ready)" else "Ready") }
+            }
+            return false
         }
 
         val readyFile = getCachedClip(key, vKey)
         if (readyFile != null) {
-            playWav(readyFile, provider, cue.endMs - cue.startMs, settings, videoSpeed, onDuckChanged)
+            playWav(readyFile, provider, cue.endMs - cue.startMs, settings, videoSpeed)
+            return false
         } else {
-            _state.update { it.copy(activeProvider = provider, statusLabel = "Synthesizing ($provider)…") }
+            synthStartedAtMs = System.currentTimeMillis()
+            _state.update { it.copy(activeProvider = provider, statusLabel = "Buffering dub ($provider)…", isSynthesizing = true) }
             scope.launch {
                 val generated = synthesizeClip(vKey, key, txt, targetLang, settings, provider)
-                if (generated != null && lastSpokenKey == key && activeVideoKey == vKey) {
-                    withContext(Dispatchers.Main) {
-                        playWav(generated, provider, cue.endMs - cue.startMs, settings, videoSpeed, onDuckChanged)
+                withContext(Dispatchers.Main) {
+                    _state.update { it.copy(isSynthesizing = false) }
+                    if (generated != null && lastSpokenKey == key && activeVideoKey == vKey) {
+                        playWav(generated, provider, cue.endMs - cue.startMs, settings, videoSpeed)
                     }
                 }
             }
+            return true
         }
     }
 
-    /**
-     * App-scoped batch pre-dubbing — keeps running even if you close the sheet or switch tabs,
-     * and persists every clip immediately to `filesDir/ai_dub_cache/<videoKey>/`.
-     */
     fun startBatchDub(
         videoKey: String,
         cues: List<SubtitleCue>,
@@ -283,9 +308,6 @@ class AiDubController(
         }
     }
 
-    /**
-     * One-tap voice test right inside Models / AI Dub sheets to verify offline packs or NVIDIA MagpieTTS immediately.
-     */
     fun previewVoice(
         packSpec: VoicePackSpec?,
         nvidiaApiKey: String?,
@@ -359,6 +381,7 @@ class AiDubController(
 
     fun resetCueCursor() {
         lastSpokenKey = null
+        stopPlayback()
     }
 
     fun clearVideoCache(videoKey: String = activeVideoKey) {
@@ -372,12 +395,19 @@ class AiDubController(
     }
 
     fun stopPlayback() {
+        osTts.stop()
         runCatching {
             player?.stop()
             player?.release()
         }
         player = null
-        _state.update { it.copy(isSpeaking = false, statusLabel = if (it.isBatchRunning) it.statusLabel else if (it.cachedClips > 0) "Saved (${it.cachedClips} clips ready)" else "Idle") }
+        _state.update {
+            it.copy(
+                isSpeaking = false,
+                isSynthesizing = false,
+                statusLabel = if (it.isBatchRunning) it.statusLabel else if (it.cachedClips > 0) "Saved (${it.cachedClips} clips ready)" else "Idle"
+            )
+        }
     }
 
     fun release() {
@@ -457,10 +487,13 @@ class AiDubController(
         provider: String,
         cueWindowMs: Long,
         settings: AppSettings,
-        videoSpeed: Float,
-        onDuckChanged: (Boolean) -> Unit
+        videoSpeed: Float
     ) {
-        stopPlayback()
+        runCatching {
+            player?.stop()
+            player?.release()
+        }
+        player = null
         runCatching {
             val mp = MediaPlayer().apply {
                 setAudioAttributes(
@@ -472,30 +505,36 @@ class AiDubController(
                 setDataSource(file.absolutePath)
                 prepare()
                 val durMs = duration.coerceAtLeast(1)
-                var playSpeed = videoSpeed.coerceIn(0.75f, 1.6f)
-                if (settings.ytDubSpeedMatch && cueWindowMs > 500L && durMs > cueWindowMs) {
-                    playSpeed = (durMs.toFloat() / cueWindowMs.toFloat()).coerceIn(1.0f, 1.48f)
+                var playSpeed = videoSpeed.coerceIn(0.8f, 1.6f)
+                if (settings.ytDubSpeedMatch && cueWindowMs > 400L && durMs > cueWindowMs) {
+                    playSpeed = (durMs.toFloat() / cueWindowMs.toFloat()).coerceIn(1.0f, 1.55f)
                 }
                 runCatching {
                     playbackParams = PlaybackParams().setSpeed(playSpeed).setPitch(1.0f)
                 }
                 setOnCompletionListener {
-                    stopPlayback()
-                    onDuckChanged(false)
+                    runCatching { it.release() }
+                    if (player === it) player = null
+                    _state.update { st ->
+                        st.copy(
+                            isSpeaking = false,
+                            statusLabel = if (st.isBatchRunning) st.statusLabel else if (st.cachedClips > 0) "Saved (${st.cachedClips} clips ready)" else "Ready"
+                        )
+                    }
                 }
-                setOnErrorListener { _, _, _ ->
-                    stopPlayback()
-                    onDuckChanged(false)
+                setOnErrorListener { failed, _, _ ->
+                    runCatching { failed.release() }
+                    if (player === failed) player = null
+                    _state.update { st -> st.copy(isSpeaking = false, statusLabel = "Ready") }
                     true
                 }
                 start()
             }
+            speakingStartedAtMs = System.currentTimeMillis()
             player = mp
-            _state.update { it.copy(isSpeaking = true, activeProvider = provider, statusLabel = "Speaking ($provider)") }
-            onDuckChanged(true)
+            _state.update { it.copy(isSpeaking = true, isSynthesizing = false, activeProvider = provider, statusLabel = "Speaking ($provider)") }
         }.onFailure { err ->
-            onDuckChanged(false)
-            _state.update { it.copy(lastError = "Audio play failed: ${err.message}") }
+            _state.update { it.copy(isSpeaking = false, isSynthesizing = false, lastError = "Audio play failed: ${err.message}") }
         }
     }
 }

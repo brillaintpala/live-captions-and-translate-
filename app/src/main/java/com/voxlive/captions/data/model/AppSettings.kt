@@ -107,7 +107,7 @@ data class AppSettings(
     val nvidiaTtsVoice: String = "Magpie-Multilingual.EN-US.Aria",
     val ytDubEnabled: Boolean = false,
     val ytDubProvider: String = "AUTO",    // AUTO, NVIDIA, SHERPA, SYSTEM
-    val ytDubOriginalVolume: Float = 0.12f,
+    val ytDubOriginalVolume: Float = 0.0f,  // Default 0% muted so original & AI dub never talk over each other!
     val ytDubSpeedMatch: Boolean = true,
     val ytSelectedVoicePackId: String = "supertonic-3-int8",
     val ytSelectedSpeakerId: Int = 0,

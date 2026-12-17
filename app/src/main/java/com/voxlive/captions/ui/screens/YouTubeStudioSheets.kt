@@ -141,11 +141,18 @@ internal fun YtAiDubSheetContent(
             }
 
             StudioSliderRow(
-                label = "Original audio ducking",
-                valueText = "${(settings.ytDubOriginalVolume * 100).roundToInt()}%",
+                label = "Original audio while dubbing",
+                valueText = if (settings.ytDubOriginalVolume <= 0.01f) "Muted (0%)" else "${(settings.ytDubOriginalVolume * 100).roundToInt()}%",
                 value = settings.ytDubOriginalVolume,
                 range = 0f..1f
             ) { v -> onUpdateSettings { it.copy(ytDubOriginalVolume = v) } }
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf(0f to "0% Mute", 0.08f to "8% Soft", 0.18f to "18% Low").forEach { (vol, lbl) ->
+                    StudioPill(lbl, kotlin.math.abs(settings.ytDubOriginalVolume - vol) < 0.015f) {
+                        onUpdateSettings { it.copy(ytDubOriginalVolume = vol) }
+                    }
+                }
+            }
 
             StudioToggleRow(
                 title = "Match dub speed to caption timing",
@@ -618,7 +625,7 @@ internal fun YtLectureCutSheetContent(
                 Text("FFmpeg 8.1 Studio Export", color = YtColors.TextPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold)
             }
             Text(
-                "Runs natively on arm64-v8a with FFmpeg 8.1.9 LTS. Best speed on local video files; also accepts direct streams.",
+                "Runs natively on arm64-v8a with FFmpeg 8.1.9 LTS GPL (lossless -c copy + libx264/MediaCodec fallback). Works on local files & direct streams.",
                 color = YtColors.TextSecondary,
                 fontSize = 11.sp
             )
@@ -672,7 +679,19 @@ internal fun YtLectureCutSheetContent(
                             }
                         }
                         ffmpegState.error?.let { err ->
-                            Text(err, color = Color(0xFFFF8A8A), fontSize = 11.sp, maxLines = 4, overflow = TextOverflow.Ellipsis)
+                            val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text(err, color = Color(0xFFFF8A8A), fontSize = 11.sp, maxLines = 6, overflow = TextOverflow.Ellipsis)
+                                Text(
+                                    "Copy FFmpeg log",
+                                    color = YtColors.Blue,
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    modifier = Modifier.clickable {
+                                        clipboard.setText(androidx.compose.ui.text.AnnotatedString(ffmpegState.fullErrorLog.ifBlank { err }))
+                                    }
+                                )
+                            }
                         }
                     }
                 }

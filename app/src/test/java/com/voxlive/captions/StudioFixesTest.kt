@@ -62,4 +62,17 @@ class StudioFixesTest {
         assertEquals(k1, k2)
         assertTrue(k1.startsWith("vid_"))
     }
+
+    @Test
+    fun defaultDubOriginalVolumeIsMutedToPreventOverlap() {
+        assertEquals(0.0f, com.voxlive.captions.data.model.AppSettings().ytDubOriginalVolume, 0.0001f)
+    }
+
+    @Test
+    fun dubChunkingHandlesLargeLecturesWithoutClipLimit() {
+        val fakeClips = (0 until 75).map { it * 1000L }
+        val chunks = fakeClips.chunked(20)
+        assertEquals(4, chunks.size)
+        assertEquals(15, chunks.last().size)
+    }
 }

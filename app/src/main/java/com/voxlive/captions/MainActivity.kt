@@ -72,11 +72,17 @@ class MainActivity : ComponentActivity() {
             val sessionStore = app.videoSessionStore
             val initialActiveState = remember { sessionStore.loadActiveState() }
             val settings by viewModel.settings.collectAsState()
+            val studioUi by app.studioPlayerManager.ui.collectAsState()
             var selectedTabName by rememberSaveable { mutableStateOf(initialActiveState.lastTab) }
             val selectedTab = runCatching { VoxTab.valueOf(selectedTabName) }.getOrDefault(VoxTab.LIVE)
-            var directYouTubeUrl by rememberSaveable {
+            var directYouTubeUrl by remember {
                 mutableStateOf(
-                    if (initialActiveState.lastScreen == "PLAYER") initialActiveState.lastVideoUrl else null
+                    when {
+                        intent?.action == ACTION_OPEN_STUDIO && studioUi.media != null -> studioUi.media!!.sourceUrl
+                        initialActiveState.lastScreen == "PLAYER" && initialActiveState.lastVideoUrl.isNotBlank() -> initialActiveState.lastVideoUrl
+                        studioUi.media != null && studioUi.userWantsPlaying -> studioUi.media!!.sourceUrl
+                        else -> null
+                    }
                 )
             }
 
@@ -97,7 +103,7 @@ class MainActivity : ComponentActivity() {
                     com.voxlive.captions.data.storage.ActiveAppState(
                         lastScreen = "MAIN",
                         lastTab = selectedTabName,
-                        lastVideoUrl = ""
+                        lastVideoUrl = studioUi.media?.sourceUrl.orEmpty()
                     )
                 )
             }
@@ -247,6 +253,10 @@ class MainActivity : ComponentActivity() {
                         intent.action = null
                         requestStartCapture(settings.audioSource)
                     }
+                    ACTION_OPEN_STUDIO -> {
+                        intent.action = null
+                        openStudioPlayer(studioUi.media?.sourceUrl.orEmpty())
+                    }
                     Intent.ACTION_SEND -> {
                         val shared = intent.getStringExtra(Intent.EXTRA_TEXT).orEmpty()
                         val url = SubtitleParser.extractUrl(shared)
@@ -286,6 +296,54 @@ class MainActivity : ComponentActivity() {
                                     .fillMaxWidth()
                                     .background(MaterialTheme.colorScheme.surface)
                             ) {
+                                studioUi.media?.let { activeMedia ->
+                                    HorizontalDivider(thickness = 1.dp, color = MaterialTheme.colorScheme.outline)
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clickable { openStudioPlayer(activeMedia.sourceUrl) }
+                                            .padding(horizontal = 12.dp, vertical = 7.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = com.voxlive.captions.ui.theme.LucideIcons.Clapperboard,
+                                            contentDescription = null,
+                                            tint = androidx.compose.ui.graphics.Color(0xFF3EA6FF),
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = activeMedia.title,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.onBackground,
+                                                maxLines = 1
+                                            )
+                                            Text(
+                                                text = if (studioUi.userWantsPlaying) "Streaming in background · Tap to return" else "Paused · Tap to resume",
+                                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                maxLines = 1
+                                            )
+                                        }
+                                        Icon(
+                                            imageVector = if (studioUi.userWantsPlaying) com.voxlive.captions.ui.theme.LucideIcons.Pause else com.voxlive.captions.ui.theme.LucideIcons.Play,
+                                            contentDescription = "Play/Pause",
+                                            tint = MaterialTheme.colorScheme.onBackground,
+                                            modifier = Modifier
+                                                .size(20.dp)
+                                                .clickable { app.studioPlayerManager.playPauseToggle() }
+                                        )
+                                        Icon(
+                                            imageVector = com.voxlive.captions.ui.theme.LucideIcons.X,
+                                            contentDescription = "Stop",
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier
+                                                .size(18.dp)
+                                                .clickable { app.studioPlayerManager.clearActiveVideoAndStop() }
+                                        )
+                                    }
+                                }
                                 HorizontalDivider(thickness = 1.dp, color = MaterialTheme.colorScheme.outline)
                                 Row(
                                     modifier = Modifier
@@ -380,5 +438,6 @@ class MainActivity : ComponentActivity() {
 
     companion object {
         const val ACTION_QUICK_START = "com.voxlive.captions.QUICK_START"
+        const val ACTION_OPEN_STUDIO = "com.voxlive.captions.OPEN_STUDIO"
     }
 }
