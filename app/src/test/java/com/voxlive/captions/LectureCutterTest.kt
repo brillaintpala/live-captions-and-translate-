@@ -39,10 +39,17 @@ class LectureCutterTest {
         // Playback leaves blue1 into normal lecture content at 31s -> re-arms skip!
         assertNull(sm.checkSkip(31_000L, segs, skipEnabled = true))
 
-        // Next future blue segment (blue2 at 60s) MUST skip normally!
+        // Normal forward progression approaching blue2 (60s) -> MUST skip!
+        assertNull(sm.checkSkip(59_500L, segs, skipEnabled = true))
         val skip2 = sm.checkSkip(60_400L, segs, skipEnabled = true)
         assertNotNull(skip2)
         assertEquals("b2", skip2?.id)
+
+        // Jumping forward directly INTO blue2 from 31s -> lets user watch blue2!
+        val smJump = BlueSkipStateMachine()
+        assertNull(smJump.checkSkip(31_000L, segs, skipEnabled = true))
+        assertNull(smJump.checkSkip(65_000L, segs, skipEnabled = true))
+        assertNull(smJump.checkSkip(70_000L, segs, skipEnabled = true))
     }
 
     @Test
