@@ -248,7 +248,7 @@ class VideoSessionStore(context: Context) {
 
     companion object {
         fun videoKeyFor(urlOrUri: String): String {
-            val ytId = LectureCutterEngine.extractYouTubeId(urlOrUri)
+            val ytId = LectureCutterEngine.extractYouTubeVideoId(urlOrUri)
             if (!ytId.isNullOrBlank()) return "yt_$ytId"
             val digest = MessageDigest.getInstance("SHA-256").digest(urlOrUri.toByteArray(Charsets.UTF_8))
             val hex = digest.take(6).joinToString("") { "%02x".format(it) }
